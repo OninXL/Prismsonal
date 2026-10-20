@@ -1,0 +1,143 @@
+package com.oninxl.prismsonal.util;
+
+import android.app.Application;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.util.Log;
+
+import com.oninxl.prismsonal.ModuleEntry;
+import com.oninxl.prismsonal.hook.HookTemplate;
+
+import java.lang.reflect.Method;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/**
+ * 将 LSPosed 进程内日志安全地转交给模块设置应用。
+ * Application.attach 是稳定框架方法，Hook 只完成日志桥接并始终继续原调用。
+ */
+public final class RuntimeLogBridge {
+    private static final int MAX_PENDING_RECORDS = 100;
+
+    private final ModuleEntry module;
+    private final ConcurrentLinkedQueue<LogRecord> pendingRecords = new ConcurrentLinkedQueue<>();
+    private volatile String processName = "unknown";
+    private volatile Context senderContext;
+    private volatile String token;
+
+    public RuntimeLogBridge(ModuleEntry module) {
+        this.module = module;
+    }
+
+    public void setProcessName(String processName) {
+        this.processName = processName == null ? "unknown" : processName;
+    }
+
+    public void installContextBridge() {
+        try {
+            Method attach = Application.class.getDeclaredMethod("attach", Context.class);
+            new HookTemplate(module).interceptOnce(
+                    "prismsonal.runtime-log.application-attach",
+                    attach,
+                    chain -> {
+                        Object result = chain.proceed();
+                        Object application = chain.getThisObject();
+                        if (application instanceof Application) {
+                            onApplicationAttached(((Application) application).getApplicationContext());
+                        }
+                        return result;
+                    });
+        } catch (Throwable throwable) {
+            // 保留到 LSPosed 日志；桥接失败绝不影响目标应用的 Application 初始化。
+            module.log(6, ModuleEntry.LOG_TAG, "安装运行日志桥接失败", throwable);
+        }
+    }
+
+    public void info(String message) {
+        record("INFO", message);
+    }
+
+    public void error(String message, Throwable throwable) {
+        String detail = throwable == null ? message : message + "\n" + Log.getStackTraceString(throwable);
+        record("ERROR", detail);
+    }
+
+    private void onApplicationAttached(Context context) {
+        if (context == null) {
+            return;
+        }
+        String remoteToken;
+        try {
+            remoteToken = module.getRemotePreferences(PreferenceStore.PREFERENCES_FILE)
+                    .getString(PreferenceStore.KEY_RUNTIME_LOG_TOKEN, null);
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (remoteToken == null || remoteToken.isEmpty()) {
+            return;
+        }
+        senderContext = context.getApplicationContext();
+        token = remoteToken;
+        flushPending();
+    }
+
+    private void record(String level, String message) {
+        LogRecord record = new LogRecord(System.currentTimeMillis(), level, processName, message);
+        if (senderContext == null || token == null) {
+            enqueue(record);
+            return;
+        }
+        send(record);
+    }
+
+    private void enqueue(LogRecord record) {
+        while (pendingRecords.size() >= MAX_PENDING_RECORDS) {
+            pendingRecords.poll();
+        }
+        pendingRecords.offer(record);
+    }
+
+    private void flushPending() {
+        LogRecord record;
+        while ((record = pendingRecords.poll()) != null) {
+            send(record);
+        }
+    }
+
+    private void send(LogRecord record) {
+        Context context = senderContext;
+        String currentToken = token;
+        if (context == null || currentToken == null) {
+            enqueue(record);
+            return;
+        }
+        Intent intent = new Intent(RuntimeLogReceiver.ACTION_RUNTIME_LOG)
+                .setComponent(new ComponentName(
+                        PreferenceStore.MODULE_PACKAGE,
+                        RuntimeLogReceiver.class.getName()))
+                .putExtra(RuntimeLogReceiver.EXTRA_TOKEN, currentToken)
+                .putExtra(RuntimeLogReceiver.EXTRA_LEVEL, record.level)
+                .putExtra(RuntimeLogReceiver.EXTRA_PROCESS, record.processName)
+                .putExtra(RuntimeLogReceiver.EXTRA_MESSAGE, record.message)
+                .putExtra(RuntimeLogReceiver.EXTRA_TIMESTAMP, record.timestamp);
+        try {
+            context.sendBroadcast(intent);
+        } catch (Throwable ignored) {
+            // 系统限制或模块 App 被停用时丢弃当前记录，不影响被 Hook 的目标进程。
+        }
+    }
+
+    private static final class LogRecord {
+        final long timestamp;
+        final String level;
+        final String processName;
+        final String message;
+
+        LogRecord(long timestamp, String level, String processName, String message) {
+            this.timestamp = timestamp;
+            this.level = level;
+            this.processName = processName;
+            this.message = message;
+        }
+    }
+}

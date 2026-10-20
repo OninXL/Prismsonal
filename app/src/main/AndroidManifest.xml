@@ -30,6 +30,11 @@
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
             </intent-filter>
         </activity>
+
+        <!-- 仅接收模块注入进程发送的显式诊断广播，内容由随机令牌校验。 -->
+        <receiver
+            android:name=".util.RuntimeLogReceiver"
+            android:exported="true" />
     </application>
 
 </manifest>

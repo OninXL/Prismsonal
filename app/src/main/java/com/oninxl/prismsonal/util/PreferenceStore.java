@@ -12,6 +12,7 @@ import io.github.libxposed.api.XposedInterface;
  * 统一管理模块配置。UI 与注入进程都使用同一个文件名；所有功能默认关闭。
  */
 public final class PreferenceStore {
+    public static final String MODULE_PACKAGE = "com.oninxl.prismsonal";
     public static final String PREFERENCES_FILE = "prismsonal_preferences";
 
     // SystemUI 配置 key。

@@ -1,6 +1,7 @@
 package com.oninxl.prismsonal;
 
 import com.oninxl.prismsonal.hook.HookDispatcher;
+import com.oninxl.prismsonal.util.RuntimeLogBridge;
 import io.github.libxposed.api.XposedModule;
 import io.github.libxposed.api.XposedModuleInterface;
 
@@ -14,10 +15,13 @@ public final class ModuleEntry extends XposedModule {
     private static final int LOG_LEVEL_ERROR = 6;
 
     private final HookDispatcher dispatcher = new HookDispatcher(this);
+    private final RuntimeLogBridge runtimeLogs = new RuntimeLogBridge(this);
 
     @Override
     public void onModuleLoaded(XposedModuleInterface.ModuleLoadedParam param) {
         // 此日志证明 LSPosed 已在该进程加载本模块的入口类。
+        runtimeLogs.setProcessName(param.getProcessName());
+        runtimeLogs.installContextBridge();
         info("模块已注入进程: " + param.getProcessName());
     }
 
@@ -25,6 +29,7 @@ public final class ModuleEntry extends XposedModule {
     public void onPackageLoaded(XposedModuleInterface.PackageLoadedParam param) {
         String packageName = param.getPackageName();
         try {
+            runtimeLogs.installContextBridge();
             info("已收到包加载回调: " + packageName
                     + "，首个包: " + param.isFirstPackage());
             dispatcher.onPackageLoaded(param);
@@ -44,9 +49,11 @@ public final class ModuleEntry extends XposedModule {
 
     public void info(String message) {
         log(LOG_LEVEL_INFO, LOG_TAG, message);
+        runtimeLogs.info(message);
     }
 
     public void error(String message, Throwable throwable) {
         log(LOG_LEVEL_ERROR, LOG_TAG, message, throwable);
+        runtimeLogs.error(message, throwable);
     }
 }
