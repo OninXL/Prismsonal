@@ -1,6 +1,7 @@
 package com.oninxl.prismsonal.hook;
 
 import com.oninxl.prismsonal.ModuleEntry;
+import com.oninxl.prismsonal.util.PreferenceStore;
 import io.github.libxposed.api.XposedModuleInterface;
 
 /**
@@ -30,17 +31,43 @@ public final class HookDispatcher {
         ClassLoader classLoader = param.getDefaultClassLoader();
 
         if (PACKAGE_SYSTEM_UI.equals(packageName)) {
-            systemUiHooks.prepare(classLoader);
+            if (PreferenceStore.isAnyEnabled(module,
+                    PreferenceStore.KEY_SYSTEM_UI_LOCK_SCREEN,
+                    PreferenceStore.KEY_SYSTEM_UI_STATUS_BAR,
+                    PreferenceStore.KEY_SYSTEM_UI_NAVIGATION_BAR,
+                    PreferenceStore.KEY_SYSTEM_UI_NOTIFICATION_PANEL,
+                    PreferenceStore.KEY_SYSTEM_UI_CONTROL_CENTER,
+                    PreferenceStore.KEY_SYSTEM_UI_OTHER)) {
+                systemUiHooks.prepare(classLoader);
+            } else {
+                module.info("SystemUI 功能开关均关闭，跳过扩展点");
+            }
         } else if (PACKAGE_SECURITY_CENTER.equals(packageName)) {
             securityServiceHooks.prepareVendorSecurityCenter(classLoader);
         } else if (PACKAGE_POWER_KEEPER.equals(packageName) || PACKAGE_JOYOSE.equals(packageName)) {
-            powerPerformanceHooks.prepareVendorProcess(packageName, classLoader);
+            if (PreferenceStore.isAnyEnabled(module,
+                    PreferenceStore.KEY_PERFORMANCE_CHARGING,
+                    PreferenceStore.KEY_PERFORMANCE_THERMAL,
+                    PreferenceStore.KEY_PERFORMANCE_POWER_SAVER,
+                    PreferenceStore.KEY_PERFORMANCE_MODE)) {
+                powerPerformanceHooks.prepareVendorProcess(packageName, classLoader);
+            } else {
+                module.info("电池与性能功能开关均关闭，跳过扩展点: " + packageName);
+            }
         }
     }
 
     public void onSystemServerStarting(ClassLoader classLoader) {
         module.info("进入 system_server Hook 分发");
         securityServiceHooks.prepareSystemServer(classLoader);
-        powerPerformanceHooks.prepareSystemServer(classLoader);
+        if (PreferenceStore.isAnyEnabled(module,
+                PreferenceStore.KEY_PERFORMANCE_CHARGING,
+                PreferenceStore.KEY_PERFORMANCE_THERMAL,
+                PreferenceStore.KEY_PERFORMANCE_POWER_SAVER,
+                PreferenceStore.KEY_PERFORMANCE_MODE)) {
+            powerPerformanceHooks.prepareSystemServer(classLoader);
+        } else {
+            module.info("system_server 电池与性能功能开关均关闭，跳过扩展点");
+        }
     }
 }
