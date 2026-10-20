@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory android:title="@string/statusbar_mobile_icons_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_no_sim" android:title="@string/statusbar_hide_no_sim_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_sim1" android:title="@string/statusbar_hide_sim1_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_sim2" android:title="@string/statusbar_hide_sim2_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_hd" android:title="@string/statusbar_hide_hd_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_roaming" android:title="@string/statusbar_hide_roaming_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_vowifi" android:title="@string/statusbar_hide_vowifi_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_volte" android:title="@string/statusbar_hide_volte_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_mobile_type_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_mobile_type_custom_enabled" android:title="@string/statusbar_mobile_custom_type_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <EditTextPreference android:key="systemui_statusbar_mobile_type_custom_text" android:title="@string/statusbar_mobile_custom_type_text_title" android:dependency="systemui_statusbar_mobile_type_custom_enabled" android:defaultValue="" app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

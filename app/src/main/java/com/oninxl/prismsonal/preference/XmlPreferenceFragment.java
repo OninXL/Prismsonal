@@ -5,6 +5,8 @@ import android.os.Bundle;
 import androidx.annotation.Nullable;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
+import androidx.preference.EditTextPreference;
+import androidx.preference.ListPreference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.oninxl.prismsonal.util.PreferenceStore;
@@ -15,6 +17,7 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
     public final void onCreatePreferences(@Nullable Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(getPreferenceXml(), rootKey);
         bindFeatureSwitches(getPreferenceScreen());
+        bindValueSummaries(getPreferenceScreen());
     }
 
     protected abstract int getPreferenceXml();
@@ -47,6 +50,21 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
                         requireContext(), changedPreference.getKey(), (Boolean) value);
                 return true;
             });
+        }
+    }
+
+    private void bindValueSummaries(PreferenceGroup group) {
+        for (int index = 0; index < group.getPreferenceCount(); index++) {
+            Preference preference = group.getPreference(index);
+            if (preference instanceof PreferenceGroup) {
+                bindValueSummaries((PreferenceGroup) preference);
+            } else if (preference instanceof ListPreference) {
+                ((ListPreference) preference).setSummaryProvider(
+                        ListPreference.SimpleSummaryProvider.getInstance());
+            } else if (preference instanceof EditTextPreference) {
+                ((EditTextPreference) preference).setSummaryProvider(
+                        EditTextPreference.SimpleSummaryProvider.getInstance());
+            }
         }
     }
 }

@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_status_title">模块状态</string>
     <string name="system_ui_category_title">系统界面美化</string>
-    <string name="system_ui_category_summary">已验证的锁屏和状态栏小功能；每项都有独立运行状态</string>
+    <string name="system_ui_category_summary">针对 Android 17 SystemUI 的状态栏与导航栏功能；每项都有独立运行状态</string>
     <string name="performance_category_title">电池与性能调校</string>
     <string name="performance_category_summary">为避免安全风险，未验证设备前不会修改温控、充电或性能策略</string>
     <string name="debug_log_category_title">调试日志</string>
@@ -13,17 +13,17 @@
     <string name="reset">重置</string>
 
     <string name="systemui_lockscreen_title">锁屏</string>
-    <string name="systemui_lockscreen_summary">仅显示已适配 Android 17 的锁屏功能</string>
+    <string name="systemui_lockscreen_summary">暂不提供锁屏功能，保留一级入口</string>
     <string name="systemui_statusbar_title">状态栏</string>
-    <string name="systemui_statusbar_summary">按图标槽位独立控制，避免一个总开关掩盖实际行为</string>
+    <string name="systemui_statusbar_summary">图标、移动网络、网速和设备信息均可独立验证</string>
     <string name="systemui_navigation_title">导航栏</string>
-    <string name="systemui_navigation_summary">尚无经当前 Android 17 ROM 验证的安全实现</string>
-    <string name="systemui_notification_title">通知面板</string>
-    <string name="systemui_notification_summary">尚无经当前 Android 17 ROM 验证的安全实现</string>
+    <string name="systemui_navigation_summary">仅保留自定义导航栏高度与框架高度</string>
+    <string name="systemui_notification_title">通知和控制中心</string>
+    <string name="systemui_notification_summary">暂不提供功能，保留一级入口</string>
     <string name="systemui_control_center_title">控制中心</string>
-    <string name="systemui_control_center_summary">尚无经当前 Android 17 ROM 验证的安全实现</string>
+    <string name="systemui_control_center_summary">暂不提供功能，保留一级入口</string>
     <string name="systemui_other_title">其他 SystemUI 扩展</string>
-    <string name="systemui_other_summary">不提供无明确行为的占位开关</string>
+    <string name="systemui_other_summary">暂不提供功能，保留一级入口</string>
     <string name="feature_not_implemented_summary">此功能尚未针对当前 Android 17 ROM 验证，因此不会显示为可启用项。</string>
 
     <string name="feature_restart_summary">首次启用或关闭后，请重启 SystemUI 或重启设备；设置页的“功能运行状态”会显示是否真实命中。</string>
@@ -41,6 +41,104 @@
     <string name="statusbar_hide_volume_title">隐藏静音/音量图标</string>
     <string name="statusbar_hide_airplane_title">隐藏飞行模式图标</string>
     <string name="lockscreen_hide_clock_title">隐藏锁屏时钟</string>
+
+    <string name="statusbar_icons_title">图标管理</string>
+    <string name="statusbar_icons_summary">隐藏指定状态栏图标；实际命中会写入运行状态</string>
+    <string name="statusbar_mobile_title">移动网络</string>
+    <string name="statusbar_mobile_summary">隐藏指定移动图标或自定义网络类型文本</string>
+    <string name="statusbar_network_speed_title">网速指示器</string>
+    <string name="statusbar_network_speed_summary">独立采样流量并显示在状态栏</string>
+    <string name="statusbar_battery_style_title">电池图标与百分比</string>
+    <string name="statusbar_battery_style_summary">隐藏电池元素并调整百分比文本样式</string>
+    <string name="statusbar_battery_info_title">显示电池信息</string>
+    <string name="statusbar_battery_info_summary">显示真实温度、电流和功率，参考 customiuizer 的信息组合</string>
+    <string name="statusbar_device_temperature_title">显示设备温度</string>
+    <string name="statusbar_device_temperature_summary">显示电池与 CPU 热区温度，自动跳过异常热区</string>
+
+    <string name="statusbar_icons_network_category">网络</string>
+    <string name="statusbar_icons_privacy_category">蓝牙和隐私</string>
+    <string name="statusbar_icons_status_category">状态</string>
+    <string name="statusbar_icons_call_category">通话与互联</string>
+    <string name="statusbar_hide_wifi_title">隐藏 Wi-Fi 图标</string>
+    <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
+    <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>
+    <string name="statusbar_hide_microphone_title">隐藏麦克风使用提示</string>
+    <string name="statusbar_hide_data_saver_title">隐藏流量节省图标</string>
+    <string name="statusbar_hide_stealth_title">隐藏隐身模式图标</string>
+    <string name="statusbar_hide_mute_title">隐藏通话静音图标</string>
+    <string name="statusbar_hide_speakerphone_title">隐藏免提图标</string>
+    <string name="statusbar_hide_call_record_title">隐藏通话录音图标</string>
+    <string name="statusbar_hide_car_title">隐藏汽车互联图标</string>
+    <string name="statusbar_hide_tablet_title">隐藏平板互联图标</string>
+    <string name="statusbar_hide_pc_title">隐藏电脑互联图标</string>
+    <string name="statusbar_hide_phone_title">隐藏手机互联图标</string>
+    <string name="statusbar_hide_stereo_title">隐藏音箱/组合音频图标</string>
+    <string name="statusbar_hide_tv_title">隐藏电视互联图标</string>
+    <string name="statusbar_hide_wired_headset_title">隐藏有线耳机图标</string>
+    <string name="statusbar_hide_wireless_headset_title">隐藏无线耳机图标</string>
+
+    <string name="statusbar_mobile_icons_category">移动网络图标</string>
+    <string name="statusbar_mobile_type_category">移动网络类型</string>
+    <string name="statusbar_hide_no_sim_title">隐藏无 SIM 图标</string>
+    <string name="statusbar_hide_sim1_title">隐藏 SIM 1 信号图标</string>
+    <string name="statusbar_hide_sim2_title">隐藏 SIM 2 信号图标</string>
+    <string name="statusbar_hide_hd_title">隐藏 HD 图标</string>
+    <string name="statusbar_hide_roaming_title">隐藏漫游图标</string>
+    <string name="statusbar_hide_vowifi_title">隐藏 VoWiFi 图标</string>
+    <string name="statusbar_hide_volte_title">隐藏 VoLTE 图标</string>
+    <string name="statusbar_mobile_custom_type_title">自定义网络类型文本</string>
+    <string name="statusbar_mobile_custom_type_text_title">网络类型文本</string>
+
+    <string name="statusbar_network_speed_enable_title">显示网速</string>
+    <string name="statusbar_network_speed_content_category">内容</string>
+    <string name="statusbar_network_speed_mode_title">显示样式</string>
+    <string name="statusbar_hide_unit_title">隐藏单位</string>
+    <string name="statusbar_network_speed_hide_slow_title">低速时隐藏</string>
+    <string name="statusbar_network_speed_slow_threshold_title">低速阈值 (KB/s)</string>
+    <string name="statusbar_network_speed_interval_title">刷新间隔 (秒)</string>
+    <string name="statusbar_network_speed_style_category">文本与布局</string>
+
+    <string name="statusbar_battery_visibility_category">显示控制</string>
+    <string name="statusbar_battery_style_category">百分比样式</string>
+    <string name="statusbar_hide_battery_icon_title">隐藏电池图标</string>
+    <string name="statusbar_hide_battery_percent_title">隐藏电量数字</string>
+    <string name="statusbar_hide_battery_percent_mark_title">隐藏百分号</string>
+    <string name="statusbar_hide_battery_charging_title">隐藏充电指示器</string>
+    <string name="statusbar_battery_style_enable_title">自定义电量文本样式</string>
+
+    <string name="statusbar_battery_info_enable_title">显示电池信息</string>
+    <string name="statusbar_battery_info_content_category">内容与采样</string>
+    <string name="statusbar_battery_info_content_title">显示内容</string>
+    <string name="statusbar_battery_info_hide_unit_title">单位显示</string>
+    <string name="statusbar_battery_info_decimal_title">温度保留一位小数</string>
+    <string name="statusbar_battery_info_positive_current_title">电流显示为正数</string>
+    <string name="statusbar_battery_info_current_raw_title">使用设备原始电流比例</string>
+    <string name="statusbar_single_line_title">单排显示</string>
+    <string name="statusbar_reverse_order_title">反转显示顺序</string>
+    <string name="statusbar_battery_info_charging_only_title">仅在充电时显示</string>
+    <string name="statusbar_battery_info_interval_title">刷新间隔 (秒)</string>
+    <string name="statusbar_battery_info_layout_category">位置与文本</string>
+
+    <string name="statusbar_device_temperature_enable_title">显示设备温度</string>
+    <string name="statusbar_device_temperature_content_category">内容与采样</string>
+    <string name="statusbar_device_temperature_content_title">显示内容</string>
+    <string name="statusbar_device_temperature_layout_category">位置与文本</string>
+
+    <string name="statusbar_place_right_title">显示在状态栏右侧</string>
+    <string name="statusbar_text_size_title">文本大小 (sp)</string>
+    <string name="statusbar_bold_title">加粗文本</string>
+    <string name="statusbar_align_title">对齐方式</string>
+    <string name="statusbar_fixed_width_title">固定宽度 (dp，0 为自动)</string>
+    <string name="statusbar_left_margin_title">左边距 (dp)</string>
+    <string name="statusbar_right_margin_title">右边距 (dp)</string>
+    <string name="statusbar_vertical_offset_title">垂直偏移 (dp)</string>
+
+    <string name="navigation_custom_title">自定义导航栏</string>
+    <string name="navigation_custom_enable_title">启用自定义导航栏尺寸</string>
+    <string name="navigation_height_portrait_title">竖屏导航栏高度 (百分比)</string>
+    <string name="navigation_height_landscape_title">横屏导航栏高度 (百分比)</string>
+    <string name="navigation_frame_height_portrait_title">竖屏导航栏框架高度 (百分比)</string>
+    <string name="navigation_frame_height_landscape_title">横屏导航栏框架高度 (百分比)</string>
 
     <string name="runtime_status_title">功能运行状态</string>
     <string name="runtime_status_summary">查看配置、Hook 安装和真实命中记录</string>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat android:key="systemui_statusbar_network_speed_enabled" android:title="@string/statusbar_network_speed_enable_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    <PreferenceCategory android:title="@string/statusbar_network_speed_content_category" android:dependency="systemui_statusbar_network_speed_enabled">
+        <ListPreference android:key="systemui_statusbar_network_speed_mode" android:title="@string/statusbar_network_speed_mode_title" android:entries="@array/network_speed_modes" android:entryValues="@array/network_speed_mode_values" android:defaultValue="down" app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_network_speed_hide_unit" android:title="@string/statusbar_hide_unit_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_network_speed_hide_slow" android:title="@string/statusbar_network_speed_hide_slow_title" android:defaultValue="false" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_slow_threshold" android:title="@string/statusbar_network_speed_slow_threshold_title" android:defaultValue="64" android:min="1" android:max="2048" app:seekBarIncrement="1" android:dependency="systemui_statusbar_network_speed_hide_slow" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_interval" android:title="@string/statusbar_network_speed_interval_title" android:defaultValue="2" android:min="1" android:max="10" app:seekBarIncrement="1" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_network_speed_style_category" android:dependency="systemui_statusbar_network_speed_enabled">
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_text_size" android:title="@string/statusbar_text_size_title" android:defaultValue="13" android:min="8" android:max="40" app:seekBarIncrement="1" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_network_speed_bold" android:title="@string/statusbar_bold_title" android:defaultValue="false" />
+        <ListPreference android:key="systemui_statusbar_network_speed_align" android:title="@string/statusbar_align_title" android:entries="@array/statusbar_alignments" android:entryValues="@array/statusbar_alignment_values" android:defaultValue="start" app:useSimpleSummaryProvider="true" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_fixed_width" android:title="@string/statusbar_fixed_width_title" android:defaultValue="0" android:min="0" android:max="180" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_left_margin" android:title="@string/statusbar_left_margin_title" android:defaultValue="0" android:min="0" android:max="32" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_right_margin" android:title="@string/statusbar_right_margin_title" android:defaultValue="0" android:min="0" android:max="32" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_vertical_offset" android:title="@string/statusbar_vertical_offset_title" android:defaultValue="0" android:min="-20" android:max="20" app:seekBarIncrement="1" />
+    </PreferenceCategory>
+</PreferenceScreen>

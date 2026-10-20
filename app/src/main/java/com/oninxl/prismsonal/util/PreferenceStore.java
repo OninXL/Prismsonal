@@ -5,10 +5,6 @@ import android.content.SharedPreferences;
 import android.util.Base64;
 
 import java.security.SecureRandom;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * 统一管理模块配置。UI 与注入进程都使用同一个文件名；所有功能默认关闭。
@@ -33,12 +29,48 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_VOLUME = "systemui_statusbar_hide_volume";
     public static final String KEY_STATUS_BAR_HIDE_AIRPLANE = "systemui_statusbar_hide_airplane";
 
+    public static final String KEY_STATUS_BAR_HIDE_WIFI = "systemui_statusbar_hide_wifi";
+    public static final String KEY_STATUS_BAR_HIDE_WIFI_STANDARD = "systemui_statusbar_hide_wifi_standard";
+    public static final String KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY = "systemui_statusbar_hide_bluetooth_battery";
+    public static final String KEY_STATUS_BAR_HIDE_MICROPHONE = "systemui_statusbar_hide_microphone";
+    public static final String KEY_STATUS_BAR_HIDE_DATA_SAVER = "systemui_statusbar_hide_data_saver";
+    public static final String KEY_STATUS_BAR_HIDE_STEALTH = "systemui_statusbar_hide_stealth";
+    public static final String KEY_STATUS_BAR_HIDE_MUTE = "systemui_statusbar_hide_mute";
+    public static final String KEY_STATUS_BAR_HIDE_SPEAKERPHONE = "systemui_statusbar_hide_speakerphone";
+    public static final String KEY_STATUS_BAR_HIDE_CALL_RECORD = "systemui_statusbar_hide_call_record";
+    public static final String KEY_STATUS_BAR_HIDE_CAR = "systemui_statusbar_hide_car";
+    public static final String KEY_STATUS_BAR_HIDE_TABLET = "systemui_statusbar_hide_tablet";
+    public static final String KEY_STATUS_BAR_HIDE_PC = "systemui_statusbar_hide_pc";
+    public static final String KEY_STATUS_BAR_HIDE_PHONE = "systemui_statusbar_hide_phone";
+    public static final String KEY_STATUS_BAR_HIDE_STEREO = "systemui_statusbar_hide_stereo";
+    public static final String KEY_STATUS_BAR_HIDE_TV = "systemui_statusbar_hide_tv";
+    public static final String KEY_STATUS_BAR_HIDE_WIRED_HEADSET = "systemui_statusbar_hide_wired_headset";
+    public static final String KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET = "systemui_statusbar_hide_wireless_headset";
+
+    public static final String KEY_STATUS_BAR_HIDE_BATTERY_ICON = "systemui_statusbar_hide_battery_icon";
+    public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT = "systemui_statusbar_hide_battery_percent";
+    public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK = "systemui_statusbar_hide_battery_percent_mark";
+    public static final String KEY_STATUS_BAR_HIDE_BATTERY_CHARGING = "systemui_statusbar_hide_battery_charging";
+
+    public static final String KEY_STATUS_BAR_HIDE_NO_SIM = "systemui_statusbar_hide_no_sim";
+    public static final String KEY_STATUS_BAR_HIDE_SIM1 = "systemui_statusbar_hide_sim1";
+    public static final String KEY_STATUS_BAR_HIDE_SIM2 = "systemui_statusbar_hide_sim2";
+    public static final String KEY_STATUS_BAR_HIDE_HD = "systemui_statusbar_hide_hd";
+    public static final String KEY_STATUS_BAR_HIDE_ROAMING = "systemui_statusbar_hide_roaming";
+    public static final String KEY_STATUS_BAR_HIDE_VOWIFI = "systemui_statusbar_hide_vowifi";
+    public static final String KEY_STATUS_BAR_HIDE_VOLTE = "systemui_statusbar_hide_volte";
+    public static final String KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED = "systemui_statusbar_mobile_type_custom_enabled";
+
+    public static final String KEY_STATUS_BAR_NETWORK_SPEED_ENABLED = "systemui_statusbar_network_speed_enabled";
+    public static final String KEY_STATUS_BAR_BATTERY_INFO_ENABLED = "systemui_statusbar_battery_info_enabled";
+    public static final String KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED = "systemui_statusbar_device_temperature_enabled";
+    public static final String KEY_STATUS_BAR_BATTERY_STYLE_ENABLED = "systemui_statusbar_battery_style_enabled";
+    public static final String KEY_NAVIGATION_CUSTOM_ENABLED = "navigation_custom_enabled";
+
     // 仅用于校验跨进程日志广播来源，不属于功能开关。
     public static final String KEY_RUNTIME_LOG_TOKEN = "runtime_log_token";
 
     public static final String[] SYSTEM_UI_FEATURE_KEYS = {
-            KEY_LOCK_SCREEN_HIDE_CLOCK,
-            KEY_STATUS_BAR_HIDE_CLOCK,
             KEY_STATUS_BAR_HIDE_ALARM,
             KEY_STATUS_BAR_HIDE_VPN,
             KEY_STATUS_BAR_HIDE_BLUETOOTH,
@@ -48,11 +80,42 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_HEADSET,
             KEY_STATUS_BAR_HIDE_DND,
             KEY_STATUS_BAR_HIDE_VOLUME,
-            KEY_STATUS_BAR_HIDE_AIRPLANE
+            KEY_STATUS_BAR_HIDE_AIRPLANE,
+            KEY_STATUS_BAR_HIDE_WIFI,
+            KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
+            KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
+            KEY_STATUS_BAR_HIDE_MICROPHONE,
+            KEY_STATUS_BAR_HIDE_DATA_SAVER,
+            KEY_STATUS_BAR_HIDE_STEALTH,
+            KEY_STATUS_BAR_HIDE_MUTE,
+            KEY_STATUS_BAR_HIDE_SPEAKERPHONE,
+            KEY_STATUS_BAR_HIDE_CALL_RECORD,
+            KEY_STATUS_BAR_HIDE_CAR,
+            KEY_STATUS_BAR_HIDE_TABLET,
+            KEY_STATUS_BAR_HIDE_PC,
+            KEY_STATUS_BAR_HIDE_PHONE,
+            KEY_STATUS_BAR_HIDE_STEREO,
+            KEY_STATUS_BAR_HIDE_TV,
+            KEY_STATUS_BAR_HIDE_WIRED_HEADSET,
+            KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET,
+            KEY_STATUS_BAR_HIDE_BATTERY_ICON,
+            KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
+            KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
+            KEY_STATUS_BAR_HIDE_BATTERY_CHARGING,
+            KEY_STATUS_BAR_HIDE_NO_SIM,
+            KEY_STATUS_BAR_HIDE_SIM1,
+            KEY_STATUS_BAR_HIDE_SIM2,
+            KEY_STATUS_BAR_HIDE_HD,
+            KEY_STATUS_BAR_HIDE_ROAMING,
+            KEY_STATUS_BAR_HIDE_VOWIFI,
+            KEY_STATUS_BAR_HIDE_VOLTE,
+            KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED,
+            KEY_STATUS_BAR_NETWORK_SPEED_ENABLED,
+            KEY_STATUS_BAR_BATTERY_INFO_ENABLED,
+            KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED,
+            KEY_STATUS_BAR_BATTERY_STYLE_ENABLED,
+            KEY_NAVIGATION_CUSTOM_ENABLED
     };
-
-    private static final Set<String> FEATURE_KEYS = Collections.unmodifiableSet(
-            new HashSet<>(Arrays.asList(SYSTEM_UI_FEATURE_KEYS)));
 
     // 0.1.x 的分类总开关没有实际行为。升级后仅用于重置时清理，绝不迁移为真实功能。
     private static final String[] LEGACY_PLACEHOLDER_KEYS = {
@@ -90,7 +153,7 @@ public final class PreferenceStore {
     }
 
     public static boolean isFeatureKey(String key) {
-        return FEATURE_KEYS.contains(key);
+        return key != null && (key.startsWith("systemui_") || key.startsWith("navigation_"));
     }
 
     public static boolean isFeatureEnabled(Context context, String key) {
@@ -107,8 +170,10 @@ public final class PreferenceStore {
 
     public static void resetAllFeatures(Context context) {
         SharedPreferences.Editor editor = local(context).edit();
-        for (String key : SYSTEM_UI_FEATURE_KEYS) {
-            editor.remove(key);
+        for (String key : local(context).getAll().keySet()) {
+            if (isFeatureKey(key)) {
+                editor.remove(key);
+            }
         }
         for (String key : LEGACY_PLACEHOLDER_KEYS) {
             editor.remove(key);

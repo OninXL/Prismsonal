@@ -4,6 +4,5 @@
     <Preference android:key="systemui_statusbar_page" android:title="@string/systemui_statusbar_title" android:summary="@string/systemui_statusbar_summary" />
     <Preference android:key="systemui_navigation_page" android:title="@string/systemui_navigation_title" android:summary="@string/systemui_navigation_summary" />
     <Preference android:key="systemui_notification_page" android:title="@string/systemui_notification_title" android:summary="@string/systemui_notification_summary" />
-    <Preference android:key="systemui_control_center_page" android:title="@string/systemui_control_center_title" android:summary="@string/systemui_control_center_summary" />
     <Preference android:key="systemui_other_page" android:title="@string/systemui_other_title" android:summary="@string/systemui_other_summary" />
 </PreferenceScreen>

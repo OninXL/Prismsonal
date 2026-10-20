@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory android:title="@string/statusbar_icons_network_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wifi" android:title="@string/statusbar_hide_wifi_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wifi_standard" android:title="@string/statusbar_hide_wifi_standard_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_hotspot" android:title="@string/statusbar_hide_hotspot_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_airplane" android:title="@string/statusbar_hide_airplane_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_icons_privacy_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_bluetooth" android:title="@string/statusbar_hide_bluetooth_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_bluetooth_battery" android:title="@string/statusbar_hide_bluetooth_battery_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_location" android:title="@string/statusbar_hide_location_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_microphone" android:title="@string/statusbar_hide_microphone_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_icons_status_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_alarm" android:title="@string/statusbar_hide_alarm_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_nfc" android:title="@string/statusbar_hide_nfc_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_vpn" android:title="@string/statusbar_hide_vpn_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_data_saver" android:title="@string/statusbar_hide_data_saver_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_volume" android:title="@string/statusbar_hide_volume_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_dnd" android:title="@string/statusbar_hide_dnd_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_stealth" android:title="@string/statusbar_hide_stealth_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_icons_call_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_mute" android:title="@string/statusbar_hide_mute_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_speakerphone" android:title="@string/statusbar_hide_speakerphone_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_call_record" android:title="@string/statusbar_hide_call_record_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_car" android:title="@string/statusbar_hide_car_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_tablet" android:title="@string/statusbar_hide_tablet_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_pc" android:title="@string/statusbar_hide_pc_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_phone" android:title="@string/statusbar_hide_phone_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_stereo" android:title="@string/statusbar_hide_stereo_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_tv" android:title="@string/statusbar_hide_tv_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wired_headset" android:title="@string/statusbar_hide_wired_headset_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wireless_headset" android:title="@string/statusbar_hide_wireless_headset_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

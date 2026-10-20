@@ -28,4 +28,23 @@ public final class RemotePreferenceReader {
         }
         return false;
     }
+
+    public static int getInt(XposedInterface module, String key, int fallback) {
+        try {
+            return module.getRemotePreferences(PreferenceStore.REMOTE_PREFERENCES_FILE)
+                    .getInt(key, fallback);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    public static String getString(XposedInterface module, String key, String fallback) {
+        try {
+            String value = module.getRemotePreferences(PreferenceStore.REMOTE_PREFERENCES_FILE)
+                    .getString(key, fallback);
+            return value == null ? fallback : value;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
 }

@@ -4,4 +4,61 @@
     <string-array name="xposed_scope">
         <item>com.android.systemui</item>
     </string-array>
+
+    <string-array name="network_speed_modes">
+        <item>仅下行</item>
+        <item>上行和下行双排</item>
+        <item>上行和下行单排</item>
+    </string-array>
+    <string-array name="network_speed_mode_values">
+        <item>down</item>
+        <item>dual</item>
+        <item>single</item>
+    </string-array>
+    <string-array name="statusbar_alignments">
+        <item>左对齐</item>
+        <item>居中</item>
+        <item>右对齐</item>
+    </string-array>
+    <string-array name="statusbar_alignment_values">
+        <item>start</item>
+        <item>center</item>
+        <item>end</item>
+    </string-array>
+    <string-array name="battery_info_contents">
+        <item>温度和电流</item>
+        <item>功率</item>
+        <item>电流</item>
+        <item>温度和功率</item>
+        <item>电流和功率</item>
+    </string-array>
+    <string-array name="battery_info_content_values">
+        <item>temp_current</item>
+        <item>power</item>
+        <item>current</item>
+        <item>temp_power</item>
+        <item>current_power</item>
+    </string-array>
+    <string-array name="battery_unit_modes">
+        <item>显示全部单位</item>
+        <item>隐藏全部单位</item>
+        <item>仅隐藏温度单位</item>
+        <item>仅隐藏电流和功率单位</item>
+    </string-array>
+    <string-array name="battery_unit_mode_values">
+        <item>none</item>
+        <item>all</item>
+        <item>temperature</item>
+        <item>current_power</item>
+    </string-array>
+    <string-array name="device_temperature_contents">
+        <item>电池和 CPU 温度</item>
+        <item>仅电池温度</item>
+        <item>仅 CPU 温度</item>
+    </string-array>
+    <string-array name="device_temperature_content_values">
+        <item>both</item>
+        <item>battery</item>
+        <item>cpu</item>
+    </string-array>
 </resources>

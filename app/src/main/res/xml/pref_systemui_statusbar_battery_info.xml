@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_enabled" android:title="@string/statusbar_battery_info_enable_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    <PreferenceCategory android:title="@string/statusbar_battery_info_content_category" android:dependency="systemui_statusbar_battery_info_enabled">
+        <ListPreference android:key="systemui_statusbar_battery_info_content" android:title="@string/statusbar_battery_info_content_title" android:entries="@array/battery_info_contents" android:entryValues="@array/battery_info_content_values" android:defaultValue="temp_current" app:useSimpleSummaryProvider="true" />
+        <ListPreference android:key="systemui_statusbar_battery_info_hide_unit" android:title="@string/statusbar_battery_info_hide_unit_title" android:entries="@array/battery_unit_modes" android:entryValues="@array/battery_unit_mode_values" android:defaultValue="none" app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_decimal" android:title="@string/statusbar_battery_info_decimal_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_positive_current" android:title="@string/statusbar_battery_info_positive_current_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_current_raw" android:title="@string/statusbar_battery_info_current_raw_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_single_line" android:title="@string/statusbar_single_line_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_reverse" android:title="@string/statusbar_reverse_order_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_charging_only" android:title="@string/statusbar_battery_info_charging_only_title" android:defaultValue="false" />
+        <SeekBarPreference android:key="systemui_statusbar_battery_info_interval" android:title="@string/statusbar_battery_info_interval_title" android:defaultValue="2" android:min="1" android:max="10" app:seekBarIncrement="1" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_battery_info_layout_category" android:dependency="systemui_statusbar_battery_info_enabled">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_at_right" android:title="@string/statusbar_place_right_title" android:defaultValue="false" />
+        <SeekBarPreference android:key="systemui_statusbar_battery_info_text_size" android:title="@string/statusbar_text_size_title" android:defaultValue="13" android:min="8" android:max="32" app:seekBarIncrement="1" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_battery_info_bold" android:title="@string/statusbar_bold_title" android:defaultValue="false" />
+        <ListPreference android:key="systemui_statusbar_battery_info_align" android:title="@string/statusbar_align_title" android:entries="@array/statusbar_alignments" android:entryValues="@array/statusbar_alignment_values" android:defaultValue="start" app:useSimpleSummaryProvider="true" />
+        <SeekBarPreference android:key="systemui_statusbar_battery_info_fixed_width" android:title="@string/statusbar_fixed_width_title" android:defaultValue="0" android:min="0" android:max="180" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_battery_info_left_margin" android:title="@string/statusbar_left_margin_title" android:defaultValue="0" android:min="0" android:max="32" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_battery_info_right_margin" android:title="@string/statusbar_right_margin_title" android:defaultValue="0" android:min="0" android:max="32" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_battery_info_vertical_offset" android:title="@string/statusbar_vertical_offset_title" android:defaultValue="0" android:min="-20" android:max="20" app:seekBarIncrement="1" />
+    </PreferenceCategory>
+</PreferenceScreen>
