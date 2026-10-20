@@ -20,6 +20,7 @@ import androidx.fragment.app.FragmentManager;
 import com.oninxl.prismsonal.preference.MainSettingsFragment;
 import com.oninxl.prismsonal.preference.PreferenceScreenTitle;
 import com.oninxl.prismsonal.util.PreferenceStore;
+import com.oninxl.prismsonal.util.RemotePreferenceBridge;
 
 /**
  * 模块的唯一设置入口，使用单 Activity 承载 AndroidX Preference Fragment。
@@ -29,6 +30,7 @@ public final class SettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         PreferenceStore.ensureRuntimeLogToken(this);
+        RemotePreferenceBridge.initialize(getApplicationContext());
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         setContentView(R.layout.activity_settings);

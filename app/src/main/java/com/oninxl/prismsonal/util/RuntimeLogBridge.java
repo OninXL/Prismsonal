@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.oninxl.prismsonal.ModuleEntry;
@@ -24,6 +25,18 @@ public final class RuntimeLogBridge {
     private volatile String processName = "unknown";
     private volatile Context senderContext;
     private volatile String token;
+    private volatile Context pendingContext;
+    private volatile SharedPreferences observedRemotePreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener remotePreferenceListener =
+            (preferences, key) -> {
+                if (!PreferenceStore.KEY_RUNTIME_LOG_TOKEN.equals(key)) {
+                    return;
+                }
+                Context context = pendingContext;
+                if (context != null) {
+                    onContextAvailable(context);
+                }
+            };
 
     public RuntimeLogBridge(ModuleEntry module) {
         this.module = module;
@@ -102,9 +115,14 @@ public final class RuntimeLogBridge {
         if (context == null) {
             return;
         }
+        Context applicationContext = context.getApplicationContext();
+        pendingContext = applicationContext == null ? context : applicationContext;
         String remoteToken;
         try {
-            remoteToken = module.getRemotePreferences(PreferenceStore.PREFERENCES_FILE)
+            SharedPreferences remotePreferences = module.getRemotePreferences(
+                    PreferenceStore.REMOTE_PREFERENCES_FILE);
+            observeRemotePreferences(remotePreferences);
+            remoteToken = remotePreferences
                     .getString(PreferenceStore.KEY_RUNTIME_LOG_TOKEN, null);
         } catch (Throwable ignored) {
             module.log(4, ModuleEntry.LOG_TAG, "运行日志桥暂未取得远程配置");
@@ -114,11 +132,33 @@ public final class RuntimeLogBridge {
             module.log(4, ModuleEntry.LOG_TAG, "运行日志桥等待设置应用创建日志令牌");
             return;
         }
-        Context applicationContext = context.getApplicationContext();
-        senderContext = applicationContext == null ? context : applicationContext;
+        senderContext = pendingContext;
         token = remoteToken;
         flushPending();
         module.info("运行日志桥已连接: " + processName);
+    }
+
+    /**
+     * 设置页晚于目标进程启动时，监听远程令牌变化后自动补连，避免要求用户再次重启。
+     */
+    private synchronized void observeRemotePreferences(SharedPreferences remotePreferences) {
+        if (observedRemotePreferences == remotePreferences) {
+            return;
+        }
+        if (observedRemotePreferences != null) {
+            try {
+                observedRemotePreferences.unregisterOnSharedPreferenceChangeListener(
+                        remotePreferenceListener);
+            } catch (Throwable ignored) {
+                // 远程实现不支持移除监听时，无须影响 Hook 进程。
+            }
+        }
+        observedRemotePreferences = remotePreferences;
+        try {
+            remotePreferences.registerOnSharedPreferenceChangeListener(remotePreferenceListener);
+        } catch (Throwable ignored) {
+            // 即使远程实现不支持监听，启动阶段与 Application.attach 的补连仍然有效。
+        }
     }
 
     private void record(String level, String message) {

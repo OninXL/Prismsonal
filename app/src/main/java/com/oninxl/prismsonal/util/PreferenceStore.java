@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Base64;
 
 import java.security.SecureRandom;
+import java.util.Arrays;
 
 /**
  * 统一管理模块配置。UI 与注入进程都使用同一个文件名；所有功能默认关闭。
@@ -12,6 +13,8 @@ import java.security.SecureRandom;
 public final class PreferenceStore {
     public static final String MODULE_PACKAGE = "com.oninxl.prismsonal";
     public static final String PREFERENCES_FILE = "prismsonal_preferences";
+    /** LSPosed 服务侧配置组。Hook 进程只读取该组，设置页负责同步。 */
+    public static final String REMOTE_PREFERENCES_FILE = PREFERENCES_FILE + "_remote";
 
     // SystemUI 配置 key。
     public static final String KEY_SYSTEM_UI_LOCK_SCREEN = "systemui_lock_screen_enabled";
@@ -60,7 +63,24 @@ public final class PreferenceStore {
         new SecureRandom().nextBytes(bytes);
         preferences.edit()
                 .putString(KEY_RUNTIME_LOG_TOKEN, Base64.encodeToString(bytes, Base64.NO_WRAP))
-                .apply();
+                // 日志桥会在其他进程启动时立刻读取该值，首次创建必须同步落盘。
+                .commit();
+    }
+
+    public static boolean isFeatureKey(String key) {
+        return Arrays.asList(FEATURE_KEYS).contains(key);
+    }
+
+    public static boolean isFeatureEnabled(Context context, String key) {
+        return isFeatureKey(key) && local(context).getBoolean(key, false);
+    }
+
+    /** UI 开关只写入固定的本地文件；远程同步由 RemotePreferenceBridge 统一处理。 */
+    public static void setFeatureEnabled(Context context, String key, boolean enabled) {
+        if (!isFeatureKey(key)) {
+            return;
+        }
+        local(context).edit().putBoolean(key, enabled).apply();
     }
 
     public static void resetAllFeatures(Context context) {

@@ -52,4 +52,7 @@ dependencies {
 
     // Modern LSPosed/libxposed API 102. It is supplied by LSPosed at runtime.
     compileOnly("io.github.libxposed:api:102.0.0")
+
+    // 设置应用通过该服务把本地配置同步给 LSPosed 的远程配置组。
+    implementation("io.github.libxposed:service:102.0.0")
 }

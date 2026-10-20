@@ -9,7 +9,6 @@ import androidx.preference.PreferenceFragmentCompat;
 
 import com.oninxl.prismsonal.R;
 import com.oninxl.prismsonal.util.PreferenceStore;
-import com.oninxl.prismsonal.util.SharedPreferencesDataStore;
 
 /** Preference 页公共逻辑：统一偏好文件和原生淡入淡出转场。 */
 public abstract class BasePreferenceFragment extends PreferenceFragmentCompat
@@ -18,13 +17,13 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getPreferenceManager().setSharedPreferencesName(PreferenceStore.PREFERENCES_FILE);
-        getPreferenceManager().setPreferenceDataStore(
-                new SharedPreferencesDataStore(requireContext().getApplicationContext()));
+        getPreferenceManager().setSharedPreferencesMode(android.content.Context.MODE_PRIVATE);
     }
 
     protected final void openPage(Fragment page) {
         FragmentTransaction transaction = requireActivity().getSupportFragmentManager()
                 .beginTransaction()
+                .setReorderingAllowed(true)
                 .setCustomAnimations(
                         android.R.anim.fade_in,
                         android.R.anim.fade_out,
