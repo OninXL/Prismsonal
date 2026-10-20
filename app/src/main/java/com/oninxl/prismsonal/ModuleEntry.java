@@ -41,6 +41,7 @@ public final class ModuleEntry extends XposedModule {
     @Override
     public void onSystemServerStarting(XposedModuleInterface.SystemServerStartingParam param) {
         try {
+            runtimeLogs.tryAttachSystemContext();
             dispatcher.onSystemServerStarting(param.getClassLoader());
         } catch (Throwable throwable) {
             error("初始化 system_server 模板失败", throwable);

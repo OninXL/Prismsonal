@@ -43,7 +43,7 @@ public final class RuntimeLogBridge {
                         Object result = chain.proceed();
                         Object application = chain.getThisObject();
                         if (application instanceof Application) {
-                            onApplicationAttached(((Application) application).getApplicationContext());
+                            onContextAvailable(((Application) application).getApplicationContext());
                         }
                         return result;
                     });
@@ -62,7 +62,29 @@ public final class RuntimeLogBridge {
         record("ERROR", detail);
     }
 
-    private void onApplicationAttached(Context context) {
+    /**
+     * system_server 不会执行应用的 attach 生命周期。这里仅在系统服务启动回调中调用，
+     * 反射失败时不向外抛出，保证日志功能永远不能影响系统服务。
+     */
+    public void tryAttachSystemContext() {
+        try {
+            Class<?> activityThread = Class.forName("android.app.ActivityThread");
+            Method currentThread = activityThread.getDeclaredMethod("currentActivityThread");
+            Object thread = currentThread.invoke(null);
+            if (thread == null) {
+                return;
+            }
+            Method getSystemContext = activityThread.getDeclaredMethod("getSystemContext");
+            Object context = getSystemContext.invoke(thread);
+            if (context instanceof Context) {
+                onContextAvailable((Context) context);
+            }
+        } catch (Throwable ignored) {
+            // 部分 ROM 限制隐藏 API；LSPosed 原日志仍可完整记录 system_server 事件。
+        }
+    }
+
+    private void onContextAvailable(Context context) {
         if (context == null) {
             return;
         }
@@ -76,7 +98,8 @@ public final class RuntimeLogBridge {
         if (remoteToken == null || remoteToken.isEmpty()) {
             return;
         }
-        senderContext = context.getApplicationContext();
+        Context applicationContext = context.getApplicationContext();
+        senderContext = applicationContext == null ? context : applicationContext;
         token = remoteToken;
         flushPending();
     }
