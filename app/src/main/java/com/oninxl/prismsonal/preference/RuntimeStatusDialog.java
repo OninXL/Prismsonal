@@ -1,0 +1,166 @@
+package com.oninxl.prismsonal.preference;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.os.Bundle;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.DialogFragment;
+
+import com.oninxl.prismsonal.R;
+import com.oninxl.prismsonal.util.LogTaskExecutor;
+import com.oninxl.prismsonal.util.PreferenceStore;
+import com.oninxl.prismsonal.util.RemotePreferenceBridge;
+import com.oninxl.prismsonal.util.RuntimeLogStore;
+
+/** 将用户配置和注入进程的实际命中记录放在同一个可读视图中。 */
+public final class RuntimeStatusDialog extends DialogFragment {
+    private static final Feature[] FEATURES = {
+            new Feature(PreferenceStore.KEY_LOCK_SCREEN_HIDE_CLOCK, "锁屏时钟隐藏",
+                    "systemui.lockscreen.hide-clock", "锁屏时钟隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_CLOCK, "状态栏时钟隐藏",
+                    "systemui.statusbar.hide-clock", "状态栏时钟隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_ALARM, "隐藏闹钟图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_VPN, "隐藏 VPN 图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH, "隐藏蓝牙图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_NFC, "隐藏 NFC 图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION, "隐藏定位图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT, "隐藏热点图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_HEADSET, "隐藏耳机图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_DND, "隐藏勿扰图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME, "隐藏静音/音量图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
+            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE, "隐藏飞行模式图标",
+                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持")
+    };
+
+    private TextView contentView;
+
+    public static RuntimeStatusDialog newInstance() {
+        return new RuntimeStatusDialog();
+    }
+
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        int padding = (int) (16 * requireContext().getResources().getDisplayMetrics().density);
+        contentView = new TextView(requireContext());
+        contentView.setPadding(padding, padding, padding, padding);
+        contentView.setTextSize(14);
+        contentView.setText(R.string.runtime_status_loading);
+        contentView.setTextIsSelectable(true);
+
+        ScrollView scrollView = new ScrollView(requireContext());
+        scrollView.addView(contentView);
+
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.runtime_status_dialog_title)
+                .setView(scrollView)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.refresh, null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> loadStatus());
+            loadStatus();
+        });
+        return dialog;
+    }
+
+    private void loadStatus() {
+        contentView.setText(R.string.runtime_status_loading);
+        Context applicationContext = requireContext().getApplicationContext();
+        LogTaskExecutor.IO.execute(() -> {
+            String report = buildReport(applicationContext);
+            LogTaskExecutor.MAIN.post(() -> {
+                if (isAdded() && contentView != null) {
+                    contentView.setText(report);
+                }
+            });
+        });
+    }
+
+    private static String buildReport(Context context) {
+        String logs = RuntimeLogStore.readForDisplay(context);
+        StringBuilder report = new StringBuilder();
+        report.append("说明：\n")
+                .append("已开启 = 配置已保存到本地。\n")
+                .append("配置已同步 = LSPosed 远程配置与本地一致。\n")
+                .append("Hook 已安装 = 当前 ROM 的目标签名已匹配。\n")
+                .append("已真实生效 = 目标界面行为已经被本模块拦截。\n\n");
+
+        for (Feature feature : FEATURES) {
+            report.append(feature.label).append("：");
+            boolean enabled = PreferenceStore.isFeatureEnabled(context, feature.key);
+            boolean remoteConnected = RemotePreferenceBridge.isRemoteServiceConnected();
+            boolean synced = RemotePreferenceBridge.isFeatureSynced(context, feature.key);
+            if (!enabled) {
+                if (remoteConnected && !synced) {
+                    report.append("本地已关闭，等待 LSPosed 远程配置同步\n");
+                    continue;
+                }
+                report.append("关闭\n");
+                continue;
+            }
+            if (!remoteConnected) {
+                report.append("已开启，等待 LSPosed 服务连接并同步配置\n");
+            } else if (!synced) {
+                report.append("已开启，LSPosed 远程配置同步中\n");
+            } else if (logs.contains("功能命中: " + feature.key)) {
+                report.append("已真实生效\n");
+            } else if (logs.contains("已安装 Hook: " + feature.hookIdPrefix)) {
+                report.append("Hook 已安装，等待目标界面实际调用\n");
+            } else if (logs.contains(feature.unsupportedMarker)) {
+                report.append("当前 ROM 不支持该目标，未安装 Hook\n");
+            } else {
+                report.append("已开启，等待 SystemUI 重启并写入日志\n");
+            }
+        }
+        report.append("\n最近运行记录：\n");
+        appendRecentRuntimeLines(report, logs);
+        return report.toString();
+    }
+
+    private static void appendRecentRuntimeLines(StringBuilder report, String logs) {
+        String[] lines = logs.split("\\n");
+        int included = 0;
+        for (int index = lines.length - 1; index >= 0 && included < 12; index--) {
+            String line = lines[index];
+            if (line.contains("Prismsonal")
+                    || line.contains("Hook")
+                    || line.contains("功能命中")
+                    || line.contains("SystemUI")) {
+                report.insert(report.length(), line + "\n");
+                included++;
+            }
+        }
+        if (included == 0) {
+            report.append("暂无运行记录。先打开设置页，再重启 SystemUI 或设备。\n");
+        }
+    }
+
+    private static final class Feature {
+        final String key;
+        final String label;
+        final String hookIdPrefix;
+        final String unsupportedMarker;
+
+        Feature(String key, String label, String hookIdPrefix, String unsupportedMarker) {
+            this.key = key;
+            this.label = label;
+            this.hookIdPrefix = hookIdPrefix;
+            this.unsupportedMarker = unsupportedMarker;
+        }
+    }
+}

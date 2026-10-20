@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Prismsonal</string>
-    <string name="xposed_description">自用 SystemUI、安全服务与电源性能 LSPosed 模块基础框架</string>
-    <string name="module_status_configuration">模块配置已安装\n实际注入状态请在 LSPosed 日志中确认（筛选：Prismsonal）</string>
-    <string name="module_scope_detail">已注册以下静态作用域：\n• SystemUI：com.android.systemui\n• 安全服务：android / com.miui.securitycenter\n• 电池与性能：android / com.miui.powerkeeper / com.xiaomi.joyose\n\n日志出现“模块已注入进程”及对应的“已收到包加载回调”才表示模块实际进入了目标进程。\n\n默认不会修改系统界面、权限或性能策略；各功能点当前只保留安全的 Hook 分发模板。</string>
+    <string name="xposed_description">Android 17 SystemUI 功能模块，含 Hook 实际命中验证与日志导出</string>
+    <string name="module_status_configuration">点击查看每项功能的配置、Hook 安装与真实命中状态</string>
+    <string name="module_scope_detail">当前静态作用域只有 SystemUI：com.android.systemui。已实现功能包括锁屏时钟隐藏、状态栏时钟隐藏和指定状态栏图标隐藏。\n\n设置页会记录“已安装 Hook”和“功能命中”。前者表示签名适配成功，后者表示该 Hook 已实际拦截到界面行为。</string>
 </resources>

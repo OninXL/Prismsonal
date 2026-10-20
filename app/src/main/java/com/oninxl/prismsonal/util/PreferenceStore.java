@@ -6,6 +6,9 @@ import android.util.Base64;
 
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * 统一管理模块配置。UI 与注入进程都使用同一个文件名；所有功能默认关闭。
@@ -16,34 +19,53 @@ public final class PreferenceStore {
     /** LSPosed 服务侧配置组。Hook 进程只读取该组，设置页负责同步。 */
     public static final String REMOTE_PREFERENCES_FILE = PREFERENCES_FILE + "_remote";
 
-    // SystemUI 配置 key。
-    public static final String KEY_SYSTEM_UI_LOCK_SCREEN = "systemui_lock_screen_enabled";
-    public static final String KEY_SYSTEM_UI_STATUS_BAR = "systemui_status_bar_enabled";
-    public static final String KEY_SYSTEM_UI_NAVIGATION_BAR = "systemui_navigation_bar_enabled";
-    public static final String KEY_SYSTEM_UI_NOTIFICATION_PANEL = "systemui_notification_panel_enabled";
-    public static final String KEY_SYSTEM_UI_CONTROL_CENTER = "systemui_control_center_enabled";
-    public static final String KEY_SYSTEM_UI_OTHER = "systemui_other_enabled";
-
-    // 电池与性能配置 key。
-    public static final String KEY_PERFORMANCE_CHARGING = "performance_charging_enabled";
-    public static final String KEY_PERFORMANCE_THERMAL = "performance_thermal_enabled";
-    public static final String KEY_PERFORMANCE_POWER_SAVER = "performance_power_saver_enabled";
-    public static final String KEY_PERFORMANCE_MODE = "performance_mode_enabled";
+    // Android 17 SystemUI 的可逆功能。每个 key 都有明确、可观察的行为。
+    public static final String KEY_LOCK_SCREEN_HIDE_CLOCK = "systemui_lockscreen_hide_clock";
+    public static final String KEY_STATUS_BAR_HIDE_CLOCK = "systemui_statusbar_hide_clock";
+    public static final String KEY_STATUS_BAR_HIDE_ALARM = "systemui_statusbar_hide_alarm";
+    public static final String KEY_STATUS_BAR_HIDE_VPN = "systemui_statusbar_hide_vpn";
+    public static final String KEY_STATUS_BAR_HIDE_BLUETOOTH = "systemui_statusbar_hide_bluetooth";
+    public static final String KEY_STATUS_BAR_HIDE_NFC = "systemui_statusbar_hide_nfc";
+    public static final String KEY_STATUS_BAR_HIDE_LOCATION = "systemui_statusbar_hide_location";
+    public static final String KEY_STATUS_BAR_HIDE_HOTSPOT = "systemui_statusbar_hide_hotspot";
+    public static final String KEY_STATUS_BAR_HIDE_HEADSET = "systemui_statusbar_hide_headset";
+    public static final String KEY_STATUS_BAR_HIDE_DND = "systemui_statusbar_hide_dnd";
+    public static final String KEY_STATUS_BAR_HIDE_VOLUME = "systemui_statusbar_hide_volume";
+    public static final String KEY_STATUS_BAR_HIDE_AIRPLANE = "systemui_statusbar_hide_airplane";
 
     // 仅用于校验跨进程日志广播来源，不属于功能开关。
     public static final String KEY_RUNTIME_LOG_TOKEN = "runtime_log_token";
 
-    private static final String[] FEATURE_KEYS = {
-            KEY_SYSTEM_UI_LOCK_SCREEN,
-            KEY_SYSTEM_UI_STATUS_BAR,
-            KEY_SYSTEM_UI_NAVIGATION_BAR,
-            KEY_SYSTEM_UI_NOTIFICATION_PANEL,
-            KEY_SYSTEM_UI_CONTROL_CENTER,
-            KEY_SYSTEM_UI_OTHER,
-            KEY_PERFORMANCE_CHARGING,
-            KEY_PERFORMANCE_THERMAL,
-            KEY_PERFORMANCE_POWER_SAVER,
-            KEY_PERFORMANCE_MODE
+    public static final String[] SYSTEM_UI_FEATURE_KEYS = {
+            KEY_LOCK_SCREEN_HIDE_CLOCK,
+            KEY_STATUS_BAR_HIDE_CLOCK,
+            KEY_STATUS_BAR_HIDE_ALARM,
+            KEY_STATUS_BAR_HIDE_VPN,
+            KEY_STATUS_BAR_HIDE_BLUETOOTH,
+            KEY_STATUS_BAR_HIDE_NFC,
+            KEY_STATUS_BAR_HIDE_LOCATION,
+            KEY_STATUS_BAR_HIDE_HOTSPOT,
+            KEY_STATUS_BAR_HIDE_HEADSET,
+            KEY_STATUS_BAR_HIDE_DND,
+            KEY_STATUS_BAR_HIDE_VOLUME,
+            KEY_STATUS_BAR_HIDE_AIRPLANE
+    };
+
+    private static final Set<String> FEATURE_KEYS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(SYSTEM_UI_FEATURE_KEYS)));
+
+    // 0.1.x 的分类总开关没有实际行为。升级后仅用于重置时清理，绝不迁移为真实功能。
+    private static final String[] LEGACY_PLACEHOLDER_KEYS = {
+            "systemui_lock_screen_enabled",
+            "systemui_status_bar_enabled",
+            "systemui_navigation_bar_enabled",
+            "systemui_notification_panel_enabled",
+            "systemui_control_center_enabled",
+            "systemui_other_enabled",
+            "performance_charging_enabled",
+            "performance_thermal_enabled",
+            "performance_power_saver_enabled",
+            "performance_mode_enabled"
     };
 
     private PreferenceStore() {
@@ -68,7 +90,7 @@ public final class PreferenceStore {
     }
 
     public static boolean isFeatureKey(String key) {
-        return Arrays.asList(FEATURE_KEYS).contains(key);
+        return FEATURE_KEYS.contains(key);
     }
 
     public static boolean isFeatureEnabled(Context context, String key) {
@@ -85,7 +107,10 @@ public final class PreferenceStore {
 
     public static void resetAllFeatures(Context context) {
         SharedPreferences.Editor editor = local(context).edit();
-        for (String key : FEATURE_KEYS) {
+        for (String key : SYSTEM_UI_FEATURE_KEYS) {
+            editor.remove(key);
+        }
+        for (String key : LEGACY_PLACEHOLDER_KEYS) {
             editor.remove(key);
         }
         editor.apply();

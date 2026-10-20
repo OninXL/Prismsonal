@@ -1,4 +1,4 @@
 minApiVersion=102
 targetApiVersion=102
 staticScope=true
-description=Prismsonal SystemUI, security, battery and performance hooks
+description=Prismsonal Android 17 SystemUI hooks with runtime verification

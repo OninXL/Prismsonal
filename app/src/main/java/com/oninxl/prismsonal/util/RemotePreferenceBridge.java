@@ -49,6 +49,35 @@ public final class RemotePreferenceBridge {
         }
     }
 
+    /** 设置页诊断使用：只有远程值和本地值相同才可认为 Hook 进程能读到当前配置。 */
+    public static boolean isFeatureSynced(Context context, String key) {
+        RemotePreferenceBridge current;
+        synchronized (INSTANCE_LOCK) {
+            current = instance;
+        }
+        if (current == null) {
+            return false;
+        }
+        SharedPreferences remote = current.remotePreferences;
+        if (remote == null) {
+            return false;
+        }
+        try {
+            boolean localValue = PreferenceStore.isFeatureEnabled(context, key);
+            return remote.getBoolean(key, false) == localValue;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isRemoteServiceConnected() {
+        RemotePreferenceBridge current;
+        synchronized (INSTANCE_LOCK) {
+            current = instance;
+        }
+        return current != null && current.remotePreferences != null;
+    }
+
     private void start() {
         if (!listenerRegistered) {
             localPreferences.registerOnSharedPreferenceChangeListener(localChangeListener);

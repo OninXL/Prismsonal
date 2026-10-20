@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <SwitchPreferenceCompat android:key="performance_charging_enabled" android:title="@string/performance_charging_title" android:summary="@string/feature_not_implemented_summary" android:defaultValue="false" />
+    <Preference android:title="@string/performance_charging_title" android:summary="@string/performance_charging_summary" android:selectable="false" />
 </PreferenceScreen>

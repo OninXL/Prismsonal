@@ -25,6 +25,11 @@ public final class MainSettingsFragment extends XmlPreferenceFragment {
     @Override
     public boolean onPreferenceTreeClick(Preference preference) {
         String key = preference.getKey();
+        if ("view_runtime_status".equals(key)) {
+            RuntimeStatusDialog.newInstance()
+                    .show(getParentFragmentManager(), "runtime-status");
+            return true;
+        }
         if ("navigate_system_ui".equals(key)) {
             openPage(new SystemUiCategoryFragment());
             return true;

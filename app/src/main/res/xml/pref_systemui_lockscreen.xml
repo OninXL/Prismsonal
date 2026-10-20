@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <SwitchPreferenceCompat android:key="systemui_lock_screen_enabled" android:title="@string/systemui_lockscreen_title" android:summary="@string/feature_not_implemented_summary" android:defaultValue="false" />
+    <SwitchPreferenceCompat
+        android:key="systemui_lockscreen_hide_clock"
+        android:title="@string/lockscreen_hide_clock_title"
+        android:summary="@string/feature_restart_summary"
+        android:defaultValue="false" />
 </PreferenceScreen>

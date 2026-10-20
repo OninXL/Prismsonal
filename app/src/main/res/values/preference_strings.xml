@@ -2,9 +2,9 @@
 <resources>
     <string name="settings_status_title">模块状态</string>
     <string name="system_ui_category_title">系统界面美化</string>
-    <string name="system_ui_category_summary">锁屏、状态栏、导航栏与通知界面的独立开关</string>
+    <string name="system_ui_category_summary">已验证的锁屏和状态栏小功能；每项都有独立运行状态</string>
     <string name="performance_category_title">电池与性能调校</string>
-    <string name="performance_category_summary">仅管理配置；当前不会改变温控、充电或性能策略</string>
+    <string name="performance_category_summary">为避免安全风险，未验证设备前不会修改温控、充电或性能策略</string>
     <string name="debug_log_category_title">调试日志</string>
     <string name="debug_log_category_summary">查看模块运行记录并导出到 Documents/Prismsonal</string>
     <string name="reset_all_features_title">重置全部配置</string>
@@ -13,27 +13,48 @@
     <string name="reset">重置</string>
 
     <string name="systemui_lockscreen_title">锁屏</string>
-    <string name="systemui_lockscreen_summary">锁屏界面功能总开关，默认关闭</string>
+    <string name="systemui_lockscreen_summary">仅显示已适配 Android 17 的锁屏功能</string>
     <string name="systemui_statusbar_title">状态栏</string>
-    <string name="systemui_statusbar_summary">状态栏界面功能总开关，默认关闭</string>
+    <string name="systemui_statusbar_summary">按图标槽位独立控制，避免一个总开关掩盖实际行为</string>
     <string name="systemui_navigation_title">导航栏</string>
-    <string name="systemui_navigation_summary">导航栏界面功能总开关，默认关闭</string>
+    <string name="systemui_navigation_summary">尚无经当前 Android 17 ROM 验证的安全实现</string>
     <string name="systemui_notification_title">通知面板</string>
-    <string name="systemui_notification_summary">通知面板功能总开关，默认关闭</string>
+    <string name="systemui_notification_summary">尚无经当前 Android 17 ROM 验证的安全实现</string>
     <string name="systemui_control_center_title">控制中心</string>
-    <string name="systemui_control_center_summary">控制中心功能总开关，默认关闭</string>
+    <string name="systemui_control_center_summary">尚无经当前 Android 17 ROM 验证的安全实现</string>
     <string name="systemui_other_title">其他 SystemUI 扩展</string>
-    <string name="systemui_other_summary">未归类界面功能总开关，默认关闭</string>
-    <string name="feature_not_implemented_summary">当前仅保存配置和输出诊断日志；尚未启用任何 ROM 私有 Hook。</string>
+    <string name="systemui_other_summary">不提供无明确行为的占位开关</string>
+    <string name="feature_not_implemented_summary">此功能尚未针对当前 Android 17 ROM 验证，因此不会显示为可启用项。</string>
+
+    <string name="feature_restart_summary">首次启用或关闭后，请重启 SystemUI 或重启设备；设置页的“功能运行状态”会显示是否真实命中。</string>
+    <string name="statusbar_clock_category_title">时钟</string>
+    <string name="statusbar_icon_category_title">图标隐藏</string>
+    <string name="statusbar_hide_clock_title">隐藏状态栏时钟</string>
+    <string name="statusbar_hide_alarm_title">隐藏闹钟图标</string>
+    <string name="statusbar_hide_vpn_title">隐藏 VPN 图标</string>
+    <string name="statusbar_hide_bluetooth_title">隐藏蓝牙图标</string>
+    <string name="statusbar_hide_nfc_title">隐藏 NFC 图标</string>
+    <string name="statusbar_hide_location_title">隐藏定位图标</string>
+    <string name="statusbar_hide_hotspot_title">隐藏热点图标</string>
+    <string name="statusbar_hide_headset_title">隐藏耳机图标</string>
+    <string name="statusbar_hide_dnd_title">隐藏勿扰图标</string>
+    <string name="statusbar_hide_volume_title">隐藏静音/音量图标</string>
+    <string name="statusbar_hide_airplane_title">隐藏飞行模式图标</string>
+    <string name="lockscreen_hide_clock_title">隐藏锁屏时钟</string>
+
+    <string name="runtime_status_title">功能运行状态</string>
+    <string name="runtime_status_summary">查看配置、Hook 安装和真实命中记录</string>
+    <string name="runtime_status_dialog_title">功能运行状态</string>
+    <string name="runtime_status_loading">正在读取配置和运行日志…</string>
 
     <string name="performance_charging_title">充电信息</string>
-    <string name="performance_charging_summary">充电界面调校总开关，默认关闭</string>
+    <string name="performance_charging_summary">未验证设备充电服务前不提供可能干扰充电保护的开关</string>
     <string name="performance_thermal_title">温控信息</string>
-    <string name="performance_thermal_summary">温控界面调校总开关，默认关闭</string>
+    <string name="performance_thermal_summary">未验证设备温控服务前不提供可能绕过热保护的开关</string>
     <string name="performance_power_saver_title">省电模式</string>
-    <string name="performance_power_saver_summary">省电模式界面调校总开关，默认关闭</string>
+    <string name="performance_power_saver_summary">尚未验证 Android 17 厂商实现</string>
     <string name="performance_mode_title">性能模式</string>
-    <string name="performance_mode_summary">性能模式界面调校总开关，默认关闭</string>
+    <string name="performance_mode_summary">尚未验证 Android 17 厂商实现</string>
 
     <string name="debug_log_view_title">查看模块运行日志</string>
     <string name="debug_log_view_summary">显示已保存的进程注入、回调与异常记录</string>
