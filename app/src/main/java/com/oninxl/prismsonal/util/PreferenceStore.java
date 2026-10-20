@@ -6,8 +6,6 @@ import android.util.Base64;
 
 import java.security.SecureRandom;
 
-import io.github.libxposed.api.XposedInterface;
-
 /**
  * 统一管理模块配置。UI 与注入进程都使用同一个文件名；所有功能默认关闭。
  */
@@ -73,21 +71,4 @@ public final class PreferenceStore {
         editor.apply();
     }
 
-    public static boolean isEnabled(XposedInterface module, String key) {
-        try {
-            return module.getRemotePreferences(PREFERENCES_FILE).getBoolean(key, false);
-        } catch (Throwable ignored) {
-            // 配置尚未创建、框架暂不可用时采用最安全的默认值：关闭功能。
-            return false;
-        }
-    }
-
-    public static boolean isAnyEnabled(XposedInterface module, String... keys) {
-        for (String key : keys) {
-            if (isEnabled(module, key)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }
