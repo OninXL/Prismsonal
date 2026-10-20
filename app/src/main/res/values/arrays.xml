@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 META-INF/xposed/scope.list 保持一致，供 LSPosed Manager 显示。 -->
+    <string-array name="xposed_scope">
+        <item>android</item>
+        <item>com.android.systemui</item>
+        <item>com.miui.securitycenter</item>
+        <item>com.miui.powerkeeper</item>
+        <item>com.xiaomi.joyose</item>
+    </string-array>
+</resources>
