@@ -30,6 +30,8 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_AIRPLANE = "systemui_statusbar_hide_airplane";
 
     public static final String KEY_STATUS_BAR_HIDE_WIFI = "systemui_statusbar_hide_wifi";
+    public static final String KEY_STATUS_BAR_SWAP_WIFI_MOBILE = "systemui_statusbar_swap_wifi_mobile";
+    public static final String KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED = "systemui_statusbar_notification_limit_enabled";
     public static final String KEY_STATUS_BAR_HIDE_WIFI_STANDARD = "systemui_statusbar_hide_wifi_standard";
     public static final String KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY = "systemui_statusbar_hide_bluetooth_battery";
     public static final String KEY_STATUS_BAR_HIDE_MICROPHONE = "systemui_statusbar_hide_microphone";
@@ -60,6 +62,7 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_VOWIFI = "systemui_statusbar_hide_vowifi";
     public static final String KEY_STATUS_BAR_HIDE_VOLTE = "systemui_statusbar_hide_volte";
     public static final String KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED = "systemui_statusbar_mobile_type_custom_enabled";
+    public static final String KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED = "systemui_statusbar_clock_custom_enabled";
 
     public static final String KEY_STATUS_BAR_NETWORK_SPEED_ENABLED = "systemui_statusbar_network_speed_enabled";
     public static final String KEY_STATUS_BAR_BATTERY_INFO_ENABLED = "systemui_statusbar_battery_info_enabled";
@@ -82,6 +85,8 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_VOLUME,
             KEY_STATUS_BAR_HIDE_AIRPLANE,
             KEY_STATUS_BAR_HIDE_WIFI,
+            KEY_STATUS_BAR_SWAP_WIFI_MOBILE,
+            KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED,
             KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
             KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
             KEY_STATUS_BAR_HIDE_MICROPHONE,
@@ -110,6 +115,7 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_VOWIFI,
             KEY_STATUS_BAR_HIDE_VOLTE,
             KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED,
+            KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED,
             KEY_STATUS_BAR_NETWORK_SPEED_ENABLED,
             KEY_STATUS_BAR_BATTERY_INFO_ENABLED,
             KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED,

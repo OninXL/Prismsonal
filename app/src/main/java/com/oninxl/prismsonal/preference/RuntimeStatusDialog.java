@@ -128,6 +128,10 @@ public final class RuntimeStatusDialog extends DialogFragment {
     private static Feature[] createFeatures() {
         return new Feature[]{
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI, "隐藏 Wi-Fi 图标"),
+                new Feature(PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE, "交换 Wi-Fi 与移动网络位置",
+                        "systemui.statusbar.icon-order", "交换 Wi-Fi 与移动网络不支持"),
+                new Feature(PreferenceStore.KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED, "限制通知图标数量",
+                        "systemui.statusbar.notification-limit", "通知图标数量限制不支持"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD, "隐藏 Wi-Fi 标准标识"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT, "隐藏热点图标"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE, "隐藏飞行模式图标"),
@@ -167,6 +171,8 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLTE, "隐藏 VoLTE 图标"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED, "自定义网络类型文本",
                         "systemui.statusbar.mobile-type", "移动网络类型自定义不支持"),
+                new Feature(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED, "自定义状态栏时钟",
+                        "systemui.statusbar.clock", "状态栏时钟自定义不支持"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED, "显示网速"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED, "显示电池信息"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED, "显示设备温度"),

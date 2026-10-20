@@ -61,4 +61,20 @@
         <item>battery</item>
         <item>cpu</item>
     </string-array>
+    <string-array name="notification_icon_limits">
+        <item>3 个</item>
+        <item>5 个</item>
+        <item>7 个</item>
+        <item>10 个</item>
+        <item>15 个</item>
+        <item>不限</item>
+    </string-array>
+    <string-array name="notification_icon_limit_values">
+        <item>3</item>
+        <item>5</item>
+        <item>7</item>
+        <item>10</item>
+        <item>15</item>
+        <item>-1</item>
+    </string-array>
 </resources>

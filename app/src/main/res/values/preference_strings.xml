@@ -59,7 +59,9 @@
     <string name="statusbar_icons_privacy_category">蓝牙和隐私</string>
     <string name="statusbar_icons_status_category">状态</string>
     <string name="statusbar_icons_call_category">通话与互联</string>
+    <string name="statusbar_icons_notification_category">通知图标</string>
     <string name="statusbar_hide_wifi_title">隐藏 Wi-Fi 图标</string>
+    <string name="statusbar_swap_wifi_mobile_title">交换 Wi-Fi 与移动网络位置</string>
     <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
     <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>
     <string name="statusbar_hide_microphone_title">隐藏麦克风使用提示</string>
@@ -76,6 +78,8 @@
     <string name="statusbar_hide_tv_title">隐藏电视互联图标</string>
     <string name="statusbar_hide_wired_headset_title">隐藏有线耳机图标</string>
     <string name="statusbar_hide_wireless_headset_title">隐藏无线耳机图标</string>
+    <string name="statusbar_notification_limit_enable_title">限制通知图标数量</string>
+    <string name="statusbar_notification_limit_title">最多显示</string>
 
     <string name="statusbar_mobile_icons_category">移动网络图标</string>
     <string name="statusbar_mobile_type_category">移动网络类型</string>
@@ -97,6 +101,14 @@
     <string name="statusbar_network_speed_slow_threshold_title">低速阈值 (KB/s)</string>
     <string name="statusbar_network_speed_interval_title">刷新间隔 (秒)</string>
     <string name="statusbar_network_speed_style_category">文本与布局</string>
+
+    <string name="statusbar_clock_title">时钟指示器</string>
+    <string name="statusbar_clock_summary">自定义状态栏时钟格式和文本布局</string>
+    <string name="statusbar_clock_enable_title">自定义状态栏时钟</string>
+    <string name="statusbar_clock_format_category">显示格式</string>
+    <string name="statusbar_clock_format_title">时间格式</string>
+    <string name="statusbar_clock_format_summary">使用 SimpleDateFormat 格式，例如 HH:mm 或 HH:mm\\nMM-dd</string>
+    <string name="statusbar_clock_style_category">文本与布局</string>
 
     <string name="statusbar_battery_visibility_category">显示控制</string>
     <string name="statusbar_battery_style_category">百分比样式</string>

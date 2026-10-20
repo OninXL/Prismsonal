@@ -29,6 +29,9 @@ public final class StatusBarFragment extends XmlPreferenceFragment {
             case "systemui_statusbar_device_temperature_page":
                 openPage(new StatusBarDeviceTemperatureFragment());
                 return true;
+            case "systemui_statusbar_clock_page":
+                openPage(new StatusBarClockFragment());
+                return true;
             default:
                 return super.onPreferenceTreeClick(preference);
         }

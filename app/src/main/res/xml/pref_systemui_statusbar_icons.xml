@@ -2,9 +2,14 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <PreferenceCategory android:title="@string/statusbar_icons_network_category">
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wifi" android:title="@string/statusbar_hide_wifi_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_swap_wifi_mobile" android:title="@string/statusbar_swap_wifi_mobile_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wifi_standard" android:title="@string/statusbar_hide_wifi_standard_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_hotspot" android:title="@string/statusbar_hide_hotspot_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_airplane" android:title="@string/statusbar_hide_airplane_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/statusbar_icons_notification_category">
+        <SwitchPreferenceCompat android:key="systemui_statusbar_notification_limit_enabled" android:title="@string/statusbar_notification_limit_enable_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <ListPreference android:key="systemui_statusbar_notification_limit" android:title="@string/statusbar_notification_limit_title" android:entries="@array/notification_icon_limits" android:entryValues="@array/notification_icon_limit_values" android:defaultValue="7" android:dependency="systemui_statusbar_notification_limit_enabled" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/statusbar_icons_privacy_category">
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_bluetooth" android:title="@string/statusbar_hide_bluetooth_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
