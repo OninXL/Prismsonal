@@ -3,6 +3,7 @@ package com.oninxl.prismsonal;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 
 import androidx.annotation.NonNull;
@@ -36,16 +37,29 @@ public final class SettingsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_settings);
 
         View root = findViewById(R.id.settings_root);
+        View statusBarBackground = findViewById(R.id.settings_status_bar_background);
+        View content = findViewById(R.id.settings_content);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
             Insets systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            view.setPadding(
-                    systemBars.left,
-                    systemBars.top,
-                    systemBars.right,
-                    systemBars.bottom);
+            ViewGroup.LayoutParams statusBarLayout = statusBarBackground.getLayoutParams();
+            if (statusBarLayout.height != systemBars.top) {
+                statusBarLayout.height = systemBars.top;
+                statusBarBackground.setLayoutParams(statusBarLayout);
+            }
+            ViewGroup.MarginLayoutParams contentLayout =
+                    (ViewGroup.MarginLayoutParams) content.getLayoutParams();
+            if (contentLayout.topMargin != systemBars.top
+                    || contentLayout.bottomMargin != systemBars.bottom) {
+                contentLayout.topMargin = systemBars.top;
+                contentLayout.bottomMargin = systemBars.bottom;
+                content.setLayoutParams(contentLayout);
+            }
+            content.setPadding(systemBars.left, 0, systemBars.right, 0);
             return WindowInsetsCompat.CONSUMED;
         });
-        new WindowInsetsControllerCompat(window, root).setAppearanceLightStatusBars(false);
+        WindowInsetsControllerCompat insetsController = new WindowInsetsControllerCompat(window, root);
+        insetsController.setAppearanceLightStatusBars(false);
+        insetsController.setAppearanceLightNavigationBars(true);
         ViewCompat.requestApplyInsets(root);
 
         Toolbar toolbar = findViewById(R.id.settings_toolbar);
