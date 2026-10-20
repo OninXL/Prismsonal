@@ -102,6 +102,7 @@ public final class RuntimeLogBridge {
         senderContext = applicationContext == null ? context : applicationContext;
         token = remoteToken;
         flushPending();
+        module.info("运行日志桥已连接: " + processName);
     }
 
     private void record(String level, String message) {
