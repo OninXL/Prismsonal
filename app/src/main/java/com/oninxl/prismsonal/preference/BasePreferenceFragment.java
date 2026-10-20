@@ -9,6 +9,7 @@ import androidx.preference.PreferenceFragmentCompat;
 
 import com.oninxl.prismsonal.R;
 import com.oninxl.prismsonal.util.PreferenceStore;
+import com.oninxl.prismsonal.util.SharedPreferencesDataStore;
 
 /** Preference 页公共逻辑：统一偏好文件和原生淡入淡出转场。 */
 public abstract class BasePreferenceFragment extends PreferenceFragmentCompat
@@ -17,6 +18,8 @@ public abstract class BasePreferenceFragment extends PreferenceFragmentCompat
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getPreferenceManager().setSharedPreferencesName(PreferenceStore.PREFERENCES_FILE);
+        getPreferenceManager().setPreferenceDataStore(
+                new SharedPreferencesDataStore(requireContext().getApplicationContext()));
     }
 
     protected final void openPage(Fragment page) {

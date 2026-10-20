@@ -30,6 +30,7 @@ public final class ModuleEntry extends XposedModule {
         String packageName = param.getPackageName();
         try {
             runtimeLogs.installContextBridge();
+            runtimeLogs.tryAttachCurrentApplication();
             info("已收到包加载回调: " + packageName
                     + "，首个包: " + param.isFirstPackage());
             dispatcher.onPackageLoaded(param);

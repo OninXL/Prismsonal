@@ -53,6 +53,20 @@ public final class RuntimeLogBridge {
         }
     }
 
+    /** 对已完成 attach 的应用进程进行回退连接，避免错过早期生命周期。 */
+    public void tryAttachCurrentApplication() {
+        try {
+            Class<?> activityThread = Class.forName("android.app.ActivityThread");
+            Method currentApplication = activityThread.getDeclaredMethod("currentApplication");
+            Object application = currentApplication.invoke(null);
+            if (application instanceof Application) {
+                onContextAvailable(((Application) application).getApplicationContext());
+            }
+        } catch (Throwable ignored) {
+            // 进程尚未创建 Application 时，Application.attach Hook 会负责后续连接。
+        }
+    }
+
     public void info(String message) {
         record("INFO", message);
     }
@@ -93,9 +107,11 @@ public final class RuntimeLogBridge {
             remoteToken = module.getRemotePreferences(PreferenceStore.PREFERENCES_FILE)
                     .getString(PreferenceStore.KEY_RUNTIME_LOG_TOKEN, null);
         } catch (Throwable ignored) {
+            module.log(4, ModuleEntry.LOG_TAG, "运行日志桥暂未取得远程配置");
             return;
         }
         if (remoteToken == null || remoteToken.isEmpty()) {
+            module.log(4, ModuleEntry.LOG_TAG, "运行日志桥等待设置应用创建日志令牌");
             return;
         }
         Context applicationContext = context.getApplicationContext();
