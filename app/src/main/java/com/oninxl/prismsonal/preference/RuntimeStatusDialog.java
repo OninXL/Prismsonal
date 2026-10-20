@@ -19,32 +19,7 @@ import com.oninxl.prismsonal.util.RuntimeLogStore;
 
 /** 将用户配置和注入进程的实际命中记录放在同一个可读视图中。 */
 public final class RuntimeStatusDialog extends DialogFragment {
-    private static final Feature[] FEATURES = {
-            new Feature(PreferenceStore.KEY_LOCK_SCREEN_HIDE_CLOCK, "锁屏时钟隐藏",
-                    "systemui.lockscreen.hide-clock", "锁屏时钟隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_CLOCK, "状态栏时钟隐藏",
-                    "systemui.statusbar.hide-clock", "状态栏时钟隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_ALARM, "隐藏闹钟图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_VPN, "隐藏 VPN 图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH, "隐藏蓝牙图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_NFC, "隐藏 NFC 图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION, "隐藏定位图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT, "隐藏热点图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_HEADSET, "隐藏耳机图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_DND, "隐藏勿扰图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME, "隐藏静音/音量图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持"),
-            new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE, "隐藏飞行模式图标",
-                    "systemui.statusbar.icon-visibility", "状态栏图标隐藏不支持")
-    };
+    private static final Feature[] FEATURES = createFeatures();
 
     private TextView contentView;
 
@@ -148,6 +123,71 @@ public final class RuntimeStatusDialog extends DialogFragment {
         if (included == 0) {
             report.append("暂无运行记录。先打开设置页，再重启 SystemUI 或设备。\n");
         }
+    }
+
+    private static Feature[] createFeatures() {
+        return new Feature[]{
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI, "隐藏 Wi-Fi 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD, "隐藏 Wi-Fi 标准标识"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT, "隐藏热点图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE, "隐藏飞行模式图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH, "隐藏蓝牙图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY, "隐藏蓝牙电量图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION, "隐藏定位图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE, "隐藏麦克风提示"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_ALARM, "隐藏闹钟图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_NFC, "隐藏 NFC 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VPN, "隐藏 VPN 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_DATA_SAVER, "隐藏流量节省图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME, "隐藏音量图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_DND, "隐藏勿扰图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH, "隐藏隐身模式图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_MUTE, "隐藏通话静音图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_SPEAKERPHONE, "隐藏免提图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_CALL_RECORD, "隐藏录音图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_CAR, "隐藏汽车互联图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_TABLET, "隐藏平板互联图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_PC, "隐藏电脑互联图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_PHONE, "隐藏手机互联图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_STEREO, "隐藏音箱图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_TV, "隐藏电视图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIRED_HEADSET, "隐藏有线耳机图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET, "隐藏无线耳机图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON, "隐藏电池图标"),
+                battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT, "隐藏电量数字"),
+                battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK, "隐藏百分号"),
+                battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_CHARGING, "隐藏充电指示器"),
+                battery(PreferenceStore.KEY_STATUS_BAR_BATTERY_STYLE_ENABLED, "自定义电池文本样式"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_NO_SIM, "隐藏无 SIM 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_SIM1, "隐藏 SIM 1 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_SIM2, "隐藏 SIM 2 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_HD, "隐藏 HD 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_ROAMING, "隐藏漫游图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOWIFI, "隐藏 VoWiFi 图标"),
+                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLTE, "隐藏 VoLTE 图标"),
+                new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED, "自定义网络类型文本",
+                        "systemui.statusbar.mobile-type", "移动网络类型自定义不支持"),
+                textIndicator(PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED, "显示网速"),
+                textIndicator(PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED, "显示电池信息"),
+                textIndicator(PreferenceStore.KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED, "显示设备温度"),
+                new Feature(PreferenceStore.KEY_NAVIGATION_CUSTOM_ENABLED, "自定义导航栏尺寸",
+                        "systemui.navigation.size", "自定义导航栏不支持")
+        };
+    }
+
+    private static Feature icon(String key, String label) {
+        return new Feature(key, label, "systemui.statusbar.icon-",
+                "状态栏图标隐藏不支持");
+    }
+
+    private static Feature battery(String key, String label) {
+        return new Feature(key, label, "systemui.statusbar.battery-meter",
+                "电池图标样式不支持");
+    }
+
+    private static Feature textIndicator(String key, String label) {
+        return new Feature(key, label, "systemui.statusbar.text-indicator",
+                "状态栏信息显示不支持");
     }
 
     private static final class Feature {
