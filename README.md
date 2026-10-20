@@ -78,3 +78,34 @@ rg -n -i 'Prismsonal|com\.oninxl\.prismsonal|libxposed|LSPosed|java_init' prisms
 3. 在对应的 `*Hooks.java` 中，只为已确认的类和方法添加 `HookTemplate.interceptOnce`。
 4. 首次 Hook 必须只记录日志并调用 `chain.proceed(...)`；验证稳定后才考虑可见效果。
 5. 每个功能都保留独立开关与恢复路径。不要在 system_server Hook 中直接执行 root shell 命令。
+
+## 增量功能：设置、配置与日志
+
+设置页现在采用单 `SettingsActivity` 加 AndroidX Preference Fragment。主页面分为系统界面美化、电池与性能调校、调试日志三组；页面切换使用系统原生淡入淡出动画。所有功能开关默认关闭，修改开关后需要重启对应作用域进程或重启设备才会被目标进程重新读取。
+
+配置由模块私有 `SharedPreferences` 文件 `prismsonal_preferences` 保存；注入进程通过 libxposed API 102 的 `getRemotePreferences` 只读访问。键与绑定关系如下：
+
+| SP key | 设置子页面 | 分发目标 |
+| --- | --- | --- |
+| `systemui_lock_screen_enabled` | 锁屏 | `SystemUiHooks` |
+| `systemui_status_bar_enabled` | 状态栏 | `SystemUiHooks` |
+| `systemui_navigation_bar_enabled` | 导航栏 | `SystemUiHooks` |
+| `systemui_notification_panel_enabled` | 通知面板 | `SystemUiHooks` |
+| `systemui_control_center_enabled` | 控制中心 | `SystemUiHooks` |
+| `systemui_other_enabled` | 其他 SystemUI 扩展 | `SystemUiHooks` |
+| `performance_charging_enabled` | 充电信息 | `PowerPerformanceHooks` |
+| `performance_thermal_enabled` | 温控信息 | `PowerPerformanceHooks` |
+| `performance_power_saver_enabled` | 省电模式 | `PowerPerformanceHooks` |
+| `performance_mode_enabled` | 性能模式 | `PowerPerformanceHooks` |
+
+“重置全部配置”仅清除上述功能键，不会删除诊断日志或跨进程日志校验令牌。当前版本打开开关后仅进入相应扩展点并输出日志；由于未核验此设备 ROM 的私有类和方法签名，不安装任何实际 SystemUI、充电、温控或性能策略 Hook。
+
+调试日志页可查看、清除与导出 Prismsonal 日志。日志接收器使用显式广播与随机令牌校验，避免其他应用伪造记录；写入、读取和导出都在后台单线程执行。Android 17 使用 `MediaStore` 导出到 `Documents/Prismsonal/`，不需要申请宽泛存储权限。首次安装后先打开一次模块设置页以创建日志校验令牌，再重启设备或目标作用域进程；日志会包含进程注入、包加载、Hook 安装和异常堆栈。若某 ROM 阻止 `system_server` 获取系统 Context，其记录仍可从 LSPosed Manager 日志查看。
+
+### 本次部署验证
+
+1. 安装 `app/build/outputs/apk/debug/app-debug.apk`，在 LSPosed Manager 启用 `Prismsonal` 并确认原有静态作用域未改变。
+2. 打开模块设置页，确认三大分组可进入、返回按钮平滑返回，所有开关初始为关闭。
+3. 打开任一 SystemUI 或性能开关，重启设备；当前不应出现任何系统行为变化。
+4. 回到“调试日志”，确认可查看 `模块已注入进程`、`已收到包加载回调` 等记录，并导出一个带时间戳的文本文件到 `Documents/Prismsonal/`。
+5. 使用“重置全部配置”，重启对应进程后确认日志出现“功能开关均关闭，跳过扩展点”。
