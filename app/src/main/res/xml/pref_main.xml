@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="module_status"
+        android:title="@string/settings_status_title"
+        android:summary="@string/module_status_configuration"
+        android:selectable="false" />
+
+    <PreferenceCategory android:title="@string/system_ui_category_title">
+        <Preference
+            android:key="navigate_system_ui"
+            android:title="@string/system_ui_category_title"
+            android:summary="@string/system_ui_category_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/performance_category_title">
+        <Preference
+            android:key="navigate_performance"
+            android:title="@string/performance_category_title"
+            android:summary="@string/performance_category_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/debug_log_category_title">
+        <Preference
+            android:key="navigate_debug_logs"
+            android:title="@string/debug_log_category_title"
+            android:summary="@string/debug_log_category_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/reset_all_features_title">
+        <Preference
+            android:key="reset_all_features"
+            android:title="@string/reset_all_features_title"
+            android:summary="@string/reset_all_features_summary" />
+    </PreferenceCategory>
+</PreferenceScreen>

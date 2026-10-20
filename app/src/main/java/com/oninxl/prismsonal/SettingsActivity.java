@@ -1,50 +1,65 @@
 package com.oninxl.prismsonal;
 
-import android.app.Activity;
-import android.graphics.Color;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.view.MenuItem;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+
+import com.oninxl.prismsonal.preference.MainSettingsFragment;
+import com.oninxl.prismsonal.preference.PreferenceScreenTitle;
+import com.oninxl.prismsonal.util.PreferenceStore;
 
 /**
- * 不依赖 AndroidX 的最小设置页，便于确认 APK 已安装和查看注入诊断说明。
- * 后续可把这里替换成 PreferenceFragment 或 Compose 设置页。
+ * 模块的唯一设置入口，使用单 Activity 承载 AndroidX Preference Fragment。
  */
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        PreferenceStore.ensureRuntimeLogToken(this);
+        setContentView(R.layout.activity_settings);
 
-        int padding = (int) (24 * getResources().getDisplayMetrics().density);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(padding, padding, padding, padding);
+        Toolbar toolbar = findViewById(R.id.settings_toolbar);
+        setSupportActionBar(toolbar);
 
-        TextView title = new TextView(this);
-        title.setText(getString(R.string.app_name));
-        title.setTextSize(26);
-        title.setTextColor(Color.BLACK);
-        content.addView(title);
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        fragmentManager.addOnBackStackChangedListener(this::updateToolbar);
+        if (savedInstanceState == null) {
+            fragmentManager.beginTransaction()
+                    .replace(R.id.settings_fragment_container, new MainSettingsFragment())
+                    .commit();
+        }
+        updateToolbar();
+    }
 
-        TextView state = new TextView(this);
-        // 设置应用不属于模块的静态作用域，不能据此判断系统进程是否实际注入。
-        state.setText(R.string.module_status_configuration);
-        state.setTextSize(18);
-        state.setTextColor(Color.rgb(21, 101, 192));
-        state.setPadding(0, padding, 0, padding);
-        content.addView(state);
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == android.R.id.home) {
+            getOnBackPressedDispatcher().onBackPressed();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
 
-        TextView detail = new TextView(this);
-        detail.setText(R.string.module_scope_detail);
-        detail.setTextSize(16);
-        detail.setLineSpacing(8, 1.0f);
-        content.addView(detail);
+    private void updateToolbar() {
+        Fragment current = getSupportFragmentManager()
+                .findFragmentById(R.id.settings_fragment_container);
+        ActionBar actionBar = getSupportActionBar();
+        if (actionBar == null) {
+            return;
+        }
 
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.addView(content);
-        scrollView.setForegroundGravity(Gravity.TOP);
-        setContentView(scrollView);
+        boolean canNavigateUp = getSupportFragmentManager().getBackStackEntryCount() > 0;
+        actionBar.setDisplayHomeAsUpEnabled(canNavigateUp);
+        if (current instanceof PreferenceScreenTitle) {
+            setTitle(((PreferenceScreenTitle) current).getScreenTitle());
+        } else {
+            setTitle(R.string.app_name);
+        }
     }
 }

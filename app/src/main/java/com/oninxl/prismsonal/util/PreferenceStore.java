@@ -1,0 +1,92 @@
+package com.oninxl.prismsonal.util;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Base64;
+
+import java.security.SecureRandom;
+
+import io.github.libxposed.api.XposedInterface;
+
+/**
+ * 统一管理模块配置。UI 与注入进程都使用同一个文件名；所有功能默认关闭。
+ */
+public final class PreferenceStore {
+    public static final String PREFERENCES_FILE = "prismsonal_preferences";
+
+    // SystemUI 配置 key。
+    public static final String KEY_SYSTEM_UI_LOCK_SCREEN = "systemui_lock_screen_enabled";
+    public static final String KEY_SYSTEM_UI_STATUS_BAR = "systemui_status_bar_enabled";
+    public static final String KEY_SYSTEM_UI_NAVIGATION_BAR = "systemui_navigation_bar_enabled";
+    public static final String KEY_SYSTEM_UI_NOTIFICATION_PANEL = "systemui_notification_panel_enabled";
+    public static final String KEY_SYSTEM_UI_CONTROL_CENTER = "systemui_control_center_enabled";
+    public static final String KEY_SYSTEM_UI_OTHER = "systemui_other_enabled";
+
+    // 电池与性能配置 key。
+    public static final String KEY_PERFORMANCE_CHARGING = "performance_charging_enabled";
+    public static final String KEY_PERFORMANCE_THERMAL = "performance_thermal_enabled";
+    public static final String KEY_PERFORMANCE_POWER_SAVER = "performance_power_saver_enabled";
+    public static final String KEY_PERFORMANCE_MODE = "performance_mode_enabled";
+
+    // 仅用于校验跨进程日志广播来源，不属于功能开关。
+    public static final String KEY_RUNTIME_LOG_TOKEN = "runtime_log_token";
+
+    private static final String[] FEATURE_KEYS = {
+            KEY_SYSTEM_UI_LOCK_SCREEN,
+            KEY_SYSTEM_UI_STATUS_BAR,
+            KEY_SYSTEM_UI_NAVIGATION_BAR,
+            KEY_SYSTEM_UI_NOTIFICATION_PANEL,
+            KEY_SYSTEM_UI_CONTROL_CENTER,
+            KEY_SYSTEM_UI_OTHER,
+            KEY_PERFORMANCE_CHARGING,
+            KEY_PERFORMANCE_THERMAL,
+            KEY_PERFORMANCE_POWER_SAVER,
+            KEY_PERFORMANCE_MODE
+    };
+
+    private PreferenceStore() {
+    }
+
+    public static SharedPreferences local(Context context) {
+        return context.getApplicationContext()
+                .getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE);
+    }
+
+    public static void ensureRuntimeLogToken(Context context) {
+        SharedPreferences preferences = local(context);
+        if (preferences.contains(KEY_RUNTIME_LOG_TOKEN)) {
+            return;
+        }
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        preferences.edit()
+                .putString(KEY_RUNTIME_LOG_TOKEN, Base64.encodeToString(bytes, Base64.NO_WRAP))
+                .apply();
+    }
+
+    public static void resetAllFeatures(Context context) {
+        SharedPreferences.Editor editor = local(context).edit();
+        for (String key : FEATURE_KEYS) {
+            editor.remove(key);
+        }
+        editor.apply();
+    }
+
+    public static boolean isEnabled(XposedInterface module, String key) {
+        try {
+            return module.getRemotePreferences(PREFERENCES_FILE).getBoolean(key, false);
+        } catch (Throwable ignored) {
+            // 配置尚未创建、框架暂不可用时采用最安全的默认值：关闭功能。
+            return false;
+        }
+    }
+
+    public static boolean isAnyEnabled(XposedInterface module, String... keys) {
+        for (String key : keys) {
+            if (isEnabled(module, key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

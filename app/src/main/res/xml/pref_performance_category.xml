@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference android:key="performance_charging_page" android:title="@string/performance_charging_title" android:summary="@string/performance_charging_summary" />
+    <Preference android:key="performance_thermal_page" android:title="@string/performance_thermal_title" android:summary="@string/performance_thermal_summary" />
+    <Preference android:key="performance_power_saver_page" android:title="@string/performance_power_saver_title" android:summary="@string/performance_power_saver_summary" />
+    <Preference android:key="performance_mode_page" android:title="@string/performance_mode_title" android:summary="@string/performance_mode_summary" />
+</PreferenceScreen>

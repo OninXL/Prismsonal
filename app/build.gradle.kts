@@ -35,7 +35,21 @@ android {
     }
 }
 
+// Preference 1.2.x 的旧传递依赖固定了 Kotlin JDK 兼容模块版本。
+// 统一为 AGP 已使用的版本，避免 DEX 中出现重复 Kotlin 类。
+configurations.configureEach {
+    resolutionStrategy.force(
+        "org.jetbrains.kotlin:kotlin-stdlib:1.8.22",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22",
+        "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22"
+    )
+}
+
 dependencies {
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
+    implementation("androidx.preference:preference:1.2.1")
+
     // Modern LSPosed/libxposed API 102. It is supplied by LSPosed at runtime.
     compileOnly("io.github.libxposed:api:102.0.0")
 }

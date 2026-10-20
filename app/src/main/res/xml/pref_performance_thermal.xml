@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <SwitchPreferenceCompat android:key="performance_thermal_enabled" android:title="@string/performance_thermal_title" android:summary="@string/feature_not_implemented_summary" android:defaultValue="false" />
+</PreferenceScreen>

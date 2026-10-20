@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference android:key="view_runtime_logs" android:title="@string/debug_log_view_title" android:summary="@string/debug_log_view_summary" />
+    <Preference android:key="export_runtime_logs" android:title="@string/debug_log_export_title" android:summary="@string/debug_log_export_summary" />
+    <Preference android:key="clear_runtime_logs" android:title="@string/debug_log_clear_title" android:summary="@string/debug_log_clear_summary" />
+</PreferenceScreen>
