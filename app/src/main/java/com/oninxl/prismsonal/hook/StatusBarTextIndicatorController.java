@@ -137,7 +137,7 @@ final class StatusBarTextIndicatorController {
         if (!featureViews.contains(textView)) {
             featureViews.add(textView);
         }
-        applyTextStyle(textView, featureKey, name);
+        applyTextStyle(textView, featureKey);
         if (clock instanceof TextView) {
             ColorStateList colors = ((TextView) clock).getTextColors();
             if (colors != null) {
@@ -167,8 +167,8 @@ final class StatusBarTextIndicatorController {
         return textView;
     }
 
-    private void applyTextStyle(TextView textView, String featureKey, String name) {
-        String prefix = "systemui_statusbar_" + name + "_";
+    private void applyTextStyle(TextView textView, String featureKey) {
+        String prefix = getPreferencePrefix(featureKey);
         int textSize = RemotePreferenceReader.getInt(module, prefix + "text_size", 13);
         int fixedWidth = RemotePreferenceReader.getInt(module, prefix + "fixed_width", 0);
         int leftMargin = RemotePreferenceReader.getInt(module, prefix + "left_margin", 0);
@@ -219,6 +219,16 @@ final class StatusBarTextIndicatorController {
                 || "temp_power".equals(content)
                 || "current_power".equals(content)
                 || "both".equals(content));
+    }
+
+    private static String getPreferencePrefix(String featureKey) {
+        if (KEY_NETWORK.equals(featureKey)) {
+            return "systemui_statusbar_network_speed_";
+        }
+        if (KEY_BATTERY.equals(featureKey)) {
+            return "systemui_statusbar_battery_info_";
+        }
+        return "systemui_statusbar_device_temperature_";
     }
 
     private void startWorkerIfNeeded() {
