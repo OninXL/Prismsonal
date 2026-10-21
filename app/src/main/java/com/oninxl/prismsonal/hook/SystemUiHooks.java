@@ -52,6 +52,7 @@ public final class SystemUiHooks {
         module.info("SystemUI 已进入作用域，开始探测 Android 17 兼容 Hook");
         installStatusBarIconVisibilityHook(classLoader);
         installStatusBarSetIconHook(classLoader);
+        new WifiIndicatorController(module, hooks, observedFeatures).install(classLoader);
         installBatteryMeterHook(classLoader);
         installMobileTypeHook(classLoader);
         new StatusBarIconLayoutController(module, hooks, observedFeatures).install(classLoader);
@@ -258,6 +259,7 @@ public final class SystemUiHooks {
                 PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI,
+                PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE,

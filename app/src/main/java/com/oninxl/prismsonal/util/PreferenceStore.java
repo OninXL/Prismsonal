@@ -30,6 +30,7 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_AIRPLANE = "systemui_statusbar_hide_airplane";
 
     public static final String KEY_STATUS_BAR_HIDE_WIFI = "systemui_statusbar_hide_wifi";
+    public static final String KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY = "systemui_statusbar_hide_wifi_activity";
     public static final String KEY_STATUS_BAR_SWAP_WIFI_MOBILE = "systemui_statusbar_swap_wifi_mobile";
     public static final String KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED = "systemui_statusbar_notification_limit_enabled";
     public static final String KEY_STATUS_BAR_HIDE_WIFI_STANDARD = "systemui_statusbar_hide_wifi_standard";
@@ -85,6 +86,7 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_VOLUME,
             KEY_STATUS_BAR_HIDE_AIRPLANE,
             KEY_STATUS_BAR_HIDE_WIFI,
+            KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY,
             KEY_STATUS_BAR_SWAP_WIFI_MOBILE,
             KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED,
             KEY_STATUS_BAR_HIDE_WIFI_STANDARD,

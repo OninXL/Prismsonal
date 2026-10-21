@@ -128,6 +128,8 @@ public final class RuntimeStatusDialog extends DialogFragment {
     private static Feature[] createFeatures() {
         return new Feature[]{
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI, "隐藏 Wi-Fi 图标"),
+                new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY, "隐藏 Wi-Fi 网络活动指示器",
+                        "systemui.statusbar.wifi-flow", "Wi-Fi 网络活动指示器不支持"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE, "交换 Wi-Fi 与移动网络位置",
                         "systemui.statusbar.icon-order", "交换 Wi-Fi 与移动网络不支持"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED, "限制通知图标数量",

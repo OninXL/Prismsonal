@@ -61,6 +61,7 @@
     <string name="statusbar_icons_call_category">通话与互联</string>
     <string name="statusbar_icons_notification_category">通知图标</string>
     <string name="statusbar_hide_wifi_title">隐藏 Wi-Fi 图标</string>
+    <string name="statusbar_hide_wifi_activity_title">隐藏 Wi-Fi 网络活动指示器</string>
     <string name="statusbar_swap_wifi_mobile_title">交换 Wi-Fi 与移动网络位置</string>
     <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
     <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>
