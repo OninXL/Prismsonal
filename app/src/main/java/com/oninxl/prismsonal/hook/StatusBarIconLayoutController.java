@@ -66,8 +66,7 @@ final class StatusBarIconLayoutController {
             try {
                 Class<?> factoryClass = Class.forName(className, false, classLoader);
                 for (Method method : factoryClass.getDeclaredMethods()) {
-                    if (!"provideStatusBarIconList".equals(method.getName())
-                            || method.getParameterCount() != 0) {
+                    if (!"provideStatusBarIconList".equals(method.getName())) {
                         continue;
                     }
                     String hookId = "systemui.statusbar.icon-order.factory." + className;
