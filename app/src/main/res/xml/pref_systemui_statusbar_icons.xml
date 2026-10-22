@@ -8,8 +8,6 @@
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_hotspot" android:title="@string/statusbar_hide_hotspot_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_airplane" android:title="@string/statusbar_hide_airplane_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="@string/statusbar_icons_notification_category">
-    </PreferenceCategory>
     <PreferenceCategory android:title="@string/statusbar_icons_privacy_category">
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_bluetooth" android:title="@string/statusbar_hide_bluetooth_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_hide_bluetooth_battery" android:title="@string/statusbar_hide_bluetooth_battery_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
