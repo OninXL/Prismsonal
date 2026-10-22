@@ -20,10 +20,6 @@ final class StatusBarIconLayoutController {
     private static final String[] ICON_LIST_FACTORY_CLASSES = {
             "com.android.systemui.statusbar.dagger.CentralSurfacesDependenciesModule_ProvideStatusBarIconListFactory"
     };
-    private static final String[] NOTIFICATION_CONTAINER_CLASSES = {
-            "com.android.systemui.statusbar.phone.NotificationIconContainer"
-    };
-
     private final ModuleEntry module;
     private final HookTemplate hooks;
     private final Set<String> observedFeatures;
@@ -37,9 +33,6 @@ final class StatusBarIconLayoutController {
     void install(ClassLoader classLoader) {
         if (RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE)) {
             installSlotReorder(classLoader);
-        }
-        if (RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED)) {
-            installNotificationLimit(classLoader);
         }
     }
 
@@ -97,28 +90,6 @@ final class StatusBarIconLayoutController {
         }
     }
 
-    private void installNotificationLimit(ClassLoader classLoader) {
-        List<Method> targets = new ArrayList<>();
-        targets.addAll(SystemUiHooks.findDeclaredMethods(classLoader, NOTIFICATION_CONTAINER_CLASSES,
-                "calculateIconXTranslations", method -> method.getParameterCount() == 0));
-        targets.addAll(SystemUiHooks.findDeclaredMethods(classLoader, NOTIFICATION_CONTAINER_CLASSES,
-                "onMeasure", method -> method.getParameterCount() == 2
-                        && method.getParameterTypes()[0] == int.class
-                        && method.getParameterTypes()[1] == int.class));
-        if (targets.isEmpty()) {
-            module.info("通知图标数量限制不支持：未找到 NotificationIconContainer 布局方法");
-            return;
-        }
-        for (Method target : targets) {
-            String hookId = "systemui.statusbar.notification-limit."
-                    + target.getDeclaringClass().getName() + "." + target.getName();
-            hooks.interceptOnce(hookId, target, chain -> {
-                setMaxIcons(chain.getThisObject());
-                return chain.proceed();
-            });
-        }
-    }
-
     private String[] reorderSlots(String[] original) {
         List<String> slots = new ArrayList<>();
         for (String slot : original) {
@@ -168,47 +139,6 @@ final class StatusBarIconLayoutController {
         }
         slots.addAll(Math.min(insertAt, slots.size()), ordered);
         return true;
-    }
-
-    private void setMaxIcons(Object container) {
-        int maximum;
-        try {
-            maximum = Integer.parseInt(RemotePreferenceReader.getString(module,
-                    "systemui_statusbar_notification_limit", "7"));
-        } catch (NumberFormatException ignored) {
-            maximum = 7;
-        }
-        if (maximum < 0) {
-            maximum = 99;
-        }
-        if (!setIntField(container, "mMaxIcons", maximum)) {
-            return;
-        }
-        reportObserved(PreferenceStore.KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED,
-                "通知图标数量上限已设为 " + maximum);
-    }
-
-    private static boolean setIntField(Object target, String fieldName, int value) {
-        if (target == null) {
-            return false;
-        }
-        Class<?> current = target.getClass();
-        while (current != null && current != Object.class) {
-            try {
-                Field field = current.getDeclaredField(fieldName);
-                if (field.getType() != int.class) {
-                    return false;
-                }
-                field.setAccessible(true);
-                field.setInt(target, value);
-                return true;
-            } catch (NoSuchFieldException ignored) {
-                current = current.getSuperclass();
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
-        return false;
     }
 
     private void reportObserved(String key, String detail) {

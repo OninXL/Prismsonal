@@ -28,7 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SystemUiHooks {
     private static final String[] ICON_CONTROLLER_CLASSES = {
             "com.android.systemui.statusbar.phone.ui.StatusBarIconControllerImpl",
-            "com.android.systemui.statusbar.phone.StatusBarIconControllerImpl"
+            "com.android.systemui.statusbar.phone.StatusBarIconControllerImpl",
+            "com.android.systemui.statusbar.phone.ui.MiuiStatusBarIconControllerImpl",
+            "com.android.systemui.statusbar.phone.MiuiStatusBarIconControllerImpl"
     };
     private static final String[] BATTERY_METER_CLASSES = {
             "com.android.systemui.statusbar.views.MiuiBatteryMeterView",
@@ -52,6 +54,7 @@ public final class SystemUiHooks {
         module.info("SystemUI 已进入作用域，开始探测 Android 17 兼容 Hook");
         installStatusBarIconVisibilityHook(classLoader);
         installStatusBarSetIconHook(classLoader);
+        installMiuiIconBlockLists(classLoader);
         new WifiIndicatorController(module, hooks, observedFeatures).install(classLoader);
         installBatteryMeterHook(classLoader);
         installMobileTypeHook(classLoader);
@@ -122,6 +125,76 @@ public final class SystemUiHooks {
                 return chain.proceed();
             });
         }
+    }
+
+    private void installMiuiIconBlockLists(ClassLoader classLoader) {
+        if (!hasEnabledIconFeature()) {
+            return;
+        }
+        for (String className : new String[]{
+                "com.android.systemui.statusbar.phone.MiuiIconManagerUtils",
+                "com.android.systemui.statusbar.phone.ui.MiuiIconManagerUtils"}) {
+            try {
+                Class<?> manager = Class.forName(className, false, classLoader);
+                List<String> statusBar = getStaticList(manager, "RIGHT_BLOCK_LIST");
+                List<String> controlCenter = getStaticList(manager, "CONTROL_CENTER_BLOCK_LIST");
+                applyIconBlockList(statusBar);
+                applyIconBlockList(controlCenter);
+                if (statusBar != null || controlCenter != null) {
+                    module.info("状态栏图标屏蔽列表已应用");
+                }
+            } catch (Throwable ignored) {
+                // 新版 Android 17 没有 MIUI 图标管理器时继续使用 IconController Hook。
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> getStaticList(Class<?> owner, String fieldName) {
+        try {
+            Field field = owner.getDeclaredField(fieldName);
+            field.setAccessible(true);
+            Object value = field.get(null);
+            return value instanceof List<?> ? (List<String>) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private void applyIconBlockList(List<String> slots) {
+        if (slots == null) {
+            return;
+        }
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI,
+                "wifi", "demo_wifi", "slave_wifi", "wifi_slave", "wifi_signal");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE,
+                "airplane", "airplane_mode", "demo_airplane");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT, "hotspot");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH,
+                "bluetooth");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
+                "bluetooth_battery", "bluetooth_handsfree_battery");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION, "location");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE,
+                "microphone", "mic");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_NFC, "nfc");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_VPN, "vpn");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME,
+                "volume");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_DND, "zen", "dnd");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH,
+                "stealth", "quiet_mode");
+        removeIfEnabled(slots, PreferenceStore.KEY_STATUS_BAR_HIDE_MUTE, "mute");
+    }
+
+    private void removeIfEnabled(List<String> slots, String key, String... names) {
+        if (!RemotePreferenceReader.isEnabled(module, key)) {
+            return;
+        }
+        for (String name : names) {
+            slots.remove(name);
+        }
+        reportObserved(key, "状态栏图标屏蔽列表已移除");
     }
 
     private void installBatteryMeterHook(ClassLoader classLoader) {
@@ -248,13 +321,11 @@ public final class SystemUiHooks {
 
     private boolean hasEnabledIconFeature() {
         return RemotePreferenceReader.isAnyEnabled(module,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_ALARM,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_VPN,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_NFC,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_HEADSET,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_DND,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE,
@@ -263,19 +334,8 @@ public final class SystemUiHooks {
                 PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_DATA_SAVER,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_MUTE,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_SPEAKERPHONE,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_CALL_RECORD,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_CAR,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_TABLET,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_PC,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_PHONE,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_STEREO,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_TV,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_WIRED_HEADSET,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_NO_SIM,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_SIM1,
@@ -290,8 +350,16 @@ public final class SystemUiHooks {
         if (holder == null) {
             return false;
         }
-        Object icon = getFieldValue(holder, "mIcon");
-        return setBooleanField(icon == null ? holder : icon, "visible", false);
+        boolean changed = setBooleanField(holder, "visible", false)
+                || setBooleanField(holder, "mVisible", false);
+        for (String fieldName : new String[]{"mIcon", "icon", "mStatusBarIcon"}) {
+            Object icon = getFieldValue(holder, fieldName);
+            if (icon != null) {
+                changed |= setBooleanField(icon, "visible", false);
+                changed |= setBooleanField(icon, "mVisible", false);
+            }
+        }
+        return changed;
     }
 
     static Object getFieldValue(Object target, String fieldName) {
@@ -384,6 +452,22 @@ public final class SystemUiHooks {
         return result;
     }
 
+    static List<java.lang.reflect.Constructor<?>> findDeclaredConstructors(
+            ClassLoader classLoader,
+            String[] classNames
+    ) {
+        List<java.lang.reflect.Constructor<?>> result = new ArrayList<>();
+        for (String className : classNames) {
+            try {
+                Class<?> targetClass = Class.forName(className, false, classLoader);
+                Collections.addAll(result, targetClass.getDeclaredConstructors());
+            } catch (Throwable ignored) {
+                // 继续尝试其他 ROM 类名。
+            }
+        }
+        return result;
+    }
+
     private static Method findDeclaredMethod(
             Class<?> targetClass,
             String methodName,
@@ -398,7 +482,6 @@ public final class SystemUiHooks {
 
     private static Map<String, String> createHiddenIconKeys() {
         Map<String, String> keys = new HashMap<>();
-        keys.put("alarm_clock", PreferenceStore.KEY_STATUS_BAR_HIDE_ALARM);
         keys.put("vpn", PreferenceStore.KEY_STATUS_BAR_HIDE_VPN);
         keys.put("bluetooth", PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH);
         keys.put("bluetooth_handsfree_battery", PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY);
@@ -407,25 +490,19 @@ public final class SystemUiHooks {
         keys.put("location", PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION);
         keys.put("microphone", PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE);
         keys.put("hotspot", PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT);
-        keys.put("headset", PreferenceStore.KEY_STATUS_BAR_HIDE_HEADSET);
-        keys.put("wired_headset", PreferenceStore.KEY_STATUS_BAR_HIDE_WIRED_HEADSET);
-        keys.put("wireless_headset", PreferenceStore.KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET);
+        keys.put("wifi_signal", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
+        keys.put("wifi_slave", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
+        keys.put("slave_wifi", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
+        keys.put("demo_wifi", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
         keys.put("zen", PreferenceStore.KEY_STATUS_BAR_HIDE_DND);
         keys.put("volume", PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME);
         keys.put("mute", PreferenceStore.KEY_STATUS_BAR_HIDE_MUTE);
-        keys.put("speakerphone", PreferenceStore.KEY_STATUS_BAR_HIDE_SPEAKERPHONE);
-        keys.put("call_record", PreferenceStore.KEY_STATUS_BAR_HIDE_CALL_RECORD);
         keys.put("airplane", PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE);
+        keys.put("airplane_mode", PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE);
+        keys.put("demo_airplane", PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE);
         keys.put("wifi", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
         keys.put("wifi_standard", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD);
-        keys.put("data_saver", PreferenceStore.KEY_STATUS_BAR_HIDE_DATA_SAVER);
         keys.put("stealth", PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH);
-        keys.put("car", PreferenceStore.KEY_STATUS_BAR_HIDE_CAR);
-        keys.put("tablet", PreferenceStore.KEY_STATUS_BAR_HIDE_TABLET);
-        keys.put("pc", PreferenceStore.KEY_STATUS_BAR_HIDE_PC);
-        keys.put("phone", PreferenceStore.KEY_STATUS_BAR_HIDE_PHONE);
-        keys.put("stereo", PreferenceStore.KEY_STATUS_BAR_HIDE_STEREO);
-        keys.put("tv", PreferenceStore.KEY_STATUS_BAR_HIDE_TV);
         keys.put("battery", PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON);
         keys.put("no_sim", PreferenceStore.KEY_STATUS_BAR_HIDE_NO_SIM);
         keys.put("mobile", PreferenceStore.KEY_STATUS_BAR_HIDE_SIM1);

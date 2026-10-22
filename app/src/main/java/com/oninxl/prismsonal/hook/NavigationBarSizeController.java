@@ -9,6 +9,7 @@ import com.oninxl.prismsonal.util.PreferenceStore;
 import com.oninxl.prismsonal.util.RemotePreferenceReader;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -19,10 +20,12 @@ import java.util.Set;
 /** Android 17 导航栏根/框架视图的尺寸调整，不使用已移除的旧 Xposed 资源替换 API。 */
 final class NavigationBarSizeController {
     private static final String[] NAVIGATION_BAR_FRAME_CLASSES = {
-            "com.android.systemui.navigationbar.NavigationBarFrame"
+            "com.android.systemui.navigationbar.NavigationBarFrame",
+            "com.android.systemui.navigationbar.views.NavigationBarFrame"
     };
     private static final String[] NAVIGATION_BAR_VIEW_CLASSES = {
-            "com.android.systemui.navigationbar.NavigationBarView"
+            "com.android.systemui.navigationbar.NavigationBarView",
+            "com.android.systemui.navigationbar.views.NavigationBarView"
     };
 
     private final ModuleEntry module;
@@ -53,6 +56,11 @@ final class NavigationBarSizeController {
                 "onAttachedToWindow", method -> method.getParameterCount() == 0));
         methods.addAll(SystemUiHooks.findDeclaredMethods(classLoader, classNames,
                 "onFinishInflate", method -> method.getParameterCount() == 0));
+        methods.addAll(SystemUiHooks.findDeclaredMethods(classLoader, classNames,
+                "onMeasure", method -> method.getParameterCount() == 2
+                        && method.getParameterTypes()[0] == int.class
+                        && method.getParameterTypes()[1] == int.class));
+        boolean installed = false;
         for (Method method : methods) {
             String hookId = "systemui.navigation.size." + method.getDeclaringClass().getName()
                     + "." + method.getName();
@@ -60,12 +68,37 @@ final class NavigationBarSizeController {
                 Object result = chain.proceed();
                 Object candidate = chain.getThisObject();
                 if (candidate instanceof View) {
-                    ((View) candidate).post(() -> applySize((View) candidate, frame));
+                    View view = (View) candidate;
+                    view.post(() -> applySize(view, frame));
                 }
                 return result;
             });
+            installed = true;
         }
-        return !methods.isEmpty();
+        for (Constructor<?> constructor : SystemUiHooks.findDeclaredConstructors(classLoader, classNames)) {
+            String hookId = "systemui.navigation.size.constructor."
+                    + constructor.getDeclaringClass().getName() + "."
+                    + constructor.toGenericString().hashCode();
+            hooks.interceptOnce(hookId, constructor, chain -> {
+                Object result = chain.proceed();
+                Object candidate = chain.getThisObject();
+                if (candidate instanceof View) {
+                    View view = (View) candidate;
+                    view.post(() -> applySizeWhenReady(view, frame, 0));
+                }
+                return result;
+            });
+            installed = true;
+        }
+        return installed;
+    }
+
+    private void applySizeWhenReady(View view, boolean frame, int attempt) {
+        if (view.getHeight() <= 0 && view.getMeasuredHeight() <= 0 && attempt < 8) {
+            view.postDelayed(() -> applySizeWhenReady(view, frame, attempt + 1), 100);
+            return;
+        }
+        applySize(view, frame);
     }
 
     private void applySize(View view, boolean frame) {
@@ -73,7 +106,7 @@ final class NavigationBarSizeController {
             return;
         }
         ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
-        int measuredHeight = view.getHeight();
+        int measuredHeight = Math.max(view.getHeight(), view.getMeasuredHeight());
         if (layoutParams == null || measuredHeight <= 0) {
             return;
         }
