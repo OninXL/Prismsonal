@@ -30,7 +30,6 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_AIRPLANE = "systemui_statusbar_hide_airplane";
 
     public static final String KEY_STATUS_BAR_HIDE_WIFI = "systemui_statusbar_hide_wifi";
-    public static final String KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY = "systemui_statusbar_hide_wifi_activity";
     public static final String KEY_STATUS_BAR_SWAP_WIFI_MOBILE = "systemui_statusbar_swap_wifi_mobile";
     public static final String KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED = "systemui_statusbar_notification_limit_enabled";
     public static final String KEY_STATUS_BAR_HIDE_WIFI_STANDARD = "systemui_statusbar_hide_wifi_standard";
@@ -49,44 +48,28 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_TV = "systemui_statusbar_hide_tv";
     public static final String KEY_STATUS_BAR_HIDE_WIRED_HEADSET = "systemui_statusbar_hide_wired_headset";
     public static final String KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET = "systemui_statusbar_hide_wireless_headset";
+    /** 隐藏系统蓝牙标识，同时让蓝牙电量图标不受默认屏蔽策略影响。 */
+    public static final String KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY =
+            "systemui_statusbar_bluetooth_battery_only";
 
-    public static final String KEY_STATUS_BAR_WIFI_MODE = "systemui_statusbar_icon_wifi_mode";
-    public static final String KEY_STATUS_BAR_WIFI_STANDARD_MODE = "systemui_statusbar_icon_wifi_standard_mode";
-    public static final String KEY_STATUS_BAR_HOTSPOT_MODE = "systemui_statusbar_icon_hotspot_mode";
-    public static final String KEY_STATUS_BAR_AIRPLANE_MODE = "systemui_statusbar_icon_airplane_mode";
-    public static final String KEY_STATUS_BAR_BLUETOOTH_MODE = "systemui_statusbar_icon_bluetooth_mode";
-    public static final String KEY_STATUS_BAR_BLUETOOTH_BATTERY_MODE = "systemui_statusbar_icon_bluetooth_battery_mode";
-    public static final String KEY_STATUS_BAR_LOCATION_MODE = "systemui_statusbar_icon_location_mode";
-    public static final String KEY_STATUS_BAR_MICROPHONE_MODE = "systemui_statusbar_icon_microphone_mode";
-    public static final String KEY_STATUS_BAR_NFC_MODE = "systemui_statusbar_icon_nfc_mode";
-    public static final String KEY_STATUS_BAR_VPN_MODE = "systemui_statusbar_icon_vpn_mode";
-    public static final String KEY_STATUS_BAR_VOLUME_MODE = "systemui_statusbar_icon_volume_mode";
-    public static final String KEY_STATUS_BAR_DND_MODE = "systemui_statusbar_icon_dnd_mode";
-    public static final String KEY_STATUS_BAR_STEALTH_MODE = "systemui_statusbar_icon_stealth_mode";
-
-    public static final String ICON_MODE_DEFAULT = "0";
-    public static final String ICON_MODE_ALWAYS_SHOW = "1";
-    public static final String ICON_MODE_ONLY_CONTROL_CENTER = "11";
-    public static final String ICON_MODE_ONLY_STATUS_BAR = "12";
-    public static final String ICON_MODE_ALWAYS_HIDE = "2";
-
-    public static final String[] ICON_MODE_KEYS = {
-            KEY_STATUS_BAR_WIFI_MODE,
-            KEY_STATUS_BAR_WIFI_STANDARD_MODE,
-            KEY_STATUS_BAR_HOTSPOT_MODE,
-            KEY_STATUS_BAR_AIRPLANE_MODE,
-            KEY_STATUS_BAR_BLUETOOTH_MODE,
-            KEY_STATUS_BAR_BLUETOOTH_BATTERY_MODE,
-            KEY_STATUS_BAR_LOCATION_MODE,
-            KEY_STATUS_BAR_MICROPHONE_MODE,
-            KEY_STATUS_BAR_NFC_MODE,
-            KEY_STATUS_BAR_VPN_MODE,
-            KEY_STATUS_BAR_VOLUME_MODE,
-            KEY_STATUS_BAR_DND_MODE,
-            KEY_STATUS_BAR_STEALTH_MODE
+    // 0.3.0 曾使用五档显示策略。保留旧 key 仅用于一次性迁移，不再供功能读取。
+    private static final String[] OLD_ICON_MODE_KEYS = {
+            "systemui_statusbar_icon_wifi_mode",
+            "systemui_statusbar_icon_wifi_standard_mode",
+            "systemui_statusbar_icon_hotspot_mode",
+            "systemui_statusbar_icon_airplane_mode",
+            "systemui_statusbar_icon_bluetooth_mode",
+            "systemui_statusbar_icon_bluetooth_battery_mode",
+            "systemui_statusbar_icon_location_mode",
+            "systemui_statusbar_icon_microphone_mode",
+            "systemui_statusbar_icon_nfc_mode",
+            "systemui_statusbar_icon_vpn_mode",
+            "systemui_statusbar_icon_volume_mode",
+            "systemui_statusbar_icon_dnd_mode",
+            "systemui_statusbar_icon_stealth_mode"
     };
 
-    private static final String[] LEGACY_ICON_HIDE_KEYS = {
+    private static final String[] ICON_HIDE_KEYS = {
             KEY_STATUS_BAR_HIDE_WIFI,
             KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
             KEY_STATUS_BAR_HIDE_HOTSPOT,
@@ -127,8 +110,19 @@ public final class PreferenceStore {
     public static final String KEY_RUNTIME_LOG_TOKEN = "runtime_log_token";
 
     public static final String[] SYSTEM_UI_FEATURE_KEYS = {
-            KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY,
             KEY_STATUS_BAR_SWAP_WIFI_MOBILE,
+            KEY_STATUS_BAR_HIDE_WIFI,
+            KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
+            KEY_STATUS_BAR_HIDE_HOTSPOT,
+            KEY_STATUS_BAR_HIDE_AIRPLANE,
+            KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY,
+            KEY_STATUS_BAR_HIDE_LOCATION,
+            KEY_STATUS_BAR_HIDE_MICROPHONE,
+            KEY_STATUS_BAR_HIDE_NFC,
+            KEY_STATUS_BAR_HIDE_VPN,
+            KEY_STATUS_BAR_HIDE_VOLUME,
+            KEY_STATUS_BAR_HIDE_DND,
+            KEY_STATUS_BAR_HIDE_STEALTH,
             KEY_STATUS_BAR_HIDE_BATTERY_ICON,
             KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
             KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
@@ -184,20 +178,37 @@ public final class PreferenceStore {
                 .commit();
     }
 
-    /** 将 0.3.0 的布尔隐藏项无损迁移为五档显示策略。 */
+    /** 将旧的五档图标策略回退为简单开关，同时合并蓝牙显示规则。 */
     public static void migrateIconDisplayModes(Context context) {
         SharedPreferences preferences = local(context);
         SharedPreferences.Editor editor = preferences.edit();
         boolean changed = false;
-        for (int index = 0; index < ICON_MODE_KEYS.length; index++) {
-            String legacyKey = LEGACY_ICON_HIDE_KEYS[index];
-            Object legacyValue = preferences.getAll().get(legacyKey);
-            if (preferences.contains(ICON_MODE_KEYS[index]) || !(legacyValue instanceof Boolean)) {
-                continue;
+        for (int index = 0; index < OLD_ICON_MODE_KEYS.length; index++) {
+            String modeKey = OLD_ICON_MODE_KEYS[index];
+            String legacyKey = ICON_HIDE_KEYS[index];
+            Object modeValue = preferences.getAll().get(modeKey);
+            if (modeValue instanceof String && !preferences.contains(legacyKey)) {
+                String mode = (String) modeValue;
+                boolean hidden = "2".equals(mode) || "11".equals(mode) || "12".equals(mode);
+                editor.putBoolean(legacyKey, hidden);
+                changed = true;
             }
-            editor.putString(ICON_MODE_KEYS[index], (Boolean) legacyValue
-                    ? ICON_MODE_ALWAYS_HIDE : ICON_MODE_DEFAULT);
-            editor.remove(legacyKey);
+            if (preferences.contains(modeKey)) {
+                editor.remove(modeKey);
+                changed = true;
+            }
+        }
+        boolean legacyBluetoothHidden = preferences.getBoolean(KEY_STATUS_BAR_HIDE_BLUETOOTH, false);
+        if (legacyBluetoothHidden) {
+            editor.putBoolean(KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY, true);
+            changed = true;
+        }
+        if (preferences.contains(KEY_STATUS_BAR_HIDE_BLUETOOTH)) {
+            editor.remove(KEY_STATUS_BAR_HIDE_BLUETOOTH);
+            changed = true;
+        }
+        if (preferences.contains(KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY)) {
+            editor.remove(KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY);
             changed = true;
         }
         // 该项已从图标管理移除，避免旧远程配置继续干预系统界面。
@@ -205,21 +216,14 @@ public final class PreferenceStore {
             editor.remove(KEY_STATUS_BAR_HIDE_MUTE);
             changed = true;
         }
-        if (changed) {
-            editor.apply();
+        if (preferences.contains("systemui_statusbar_hide_wifi_activity")) {
+            editor.remove("systemui_statusbar_hide_wifi_activity");
+            changed = true;
         }
-    }
-
-    public static String getIconMode(Context context, String key) {
-        return local(context).getString(key, ICON_MODE_DEFAULT);
-    }
-
-    public static boolean isIconModeActive(String mode) {
-        return !ICON_MODE_DEFAULT.equals(mode);
-    }
-
-    public static boolean hidesIconInStatusBar(String mode) {
-        return ICON_MODE_ALWAYS_HIDE.equals(mode) || ICON_MODE_ONLY_CONTROL_CENTER.equals(mode);
+        if (changed) {
+            // 迁移必须在远程偏好同步前完成，避免 SystemUI 读取到旧的混合配置。
+            editor.commit();
+        }
     }
 
     public static boolean isFeatureKey(String key) {
@@ -235,7 +239,8 @@ public final class PreferenceStore {
         if (!isFeatureKey(key)) {
             return;
         }
-        local(context).edit().putBoolean(key, enabled).apply();
+        // 调整图标后用户通常会立刻重启 SystemUI。同步提交可避免它读取到旧配置。
+        local(context).edit().putBoolean(key, enabled).commit();
     }
 
     public static void resetAllFeatures(Context context) {
@@ -248,7 +253,7 @@ public final class PreferenceStore {
         for (String key : LEGACY_PLACEHOLDER_KEYS) {
             editor.remove(key);
         }
-        editor.apply();
+        editor.commit();
     }
 
 }

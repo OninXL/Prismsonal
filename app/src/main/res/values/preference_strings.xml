@@ -26,7 +26,7 @@
     <string name="systemui_other_summary">暂不提供功能，保留一级入口</string>
     <string name="feature_not_implemented_summary">此功能尚未针对当前 Android 17 ROM 验证，因此不会显示为可启用项。</string>
 
-    <string name="feature_restart_summary">首次启用或关闭后，请重启 SystemUI 或重启设备；设置页的“功能运行状态”会显示是否真实命中。</string>
+    <string name="feature_restart_summary">配置同步完成后重启一次 SystemUI 或设备即可；“功能运行状态”会显示是否真实命中。</string>
     <string name="statusbar_clock_category_title">时钟</string>
     <string name="statusbar_icon_category_title">图标隐藏</string>
     <string name="statusbar_hide_clock_title">隐藏状态栏时钟</string>
@@ -61,20 +61,8 @@
     <string name="statusbar_icons_call_category">通话与互联</string>
     <string name="statusbar_icons_notification_category">通知图标</string>
     <string name="statusbar_hide_wifi_title">隐藏 Wi-Fi 图标</string>
-    <string name="statusbar_icon_wifi_title">Wi-Fi 图标</string>
-    <string name="statusbar_icon_wifi_standard_title">Wi-Fi 标准</string>
-    <string name="statusbar_icon_hotspot_title">Wi-Fi 热点</string>
-    <string name="statusbar_icon_airplane_title">飞行模式</string>
-    <string name="statusbar_icon_bluetooth_title">蓝牙</string>
-    <string name="statusbar_icon_bluetooth_battery_title">蓝牙电量</string>
-    <string name="statusbar_icon_location_title">位置信息</string>
-    <string name="statusbar_icon_microphone_title">麦克风</string>
-    <string name="statusbar_icon_nfc_title">NFC</string>
-    <string name="statusbar_icon_vpn_title">VPN</string>
-    <string name="statusbar_icon_volume_title">静音/音量</string>
-    <string name="statusbar_icon_dnd_title">勿扰模式</string>
-    <string name="statusbar_icon_stealth_title">隐身模式</string>
-    <string name="statusbar_hide_wifi_activity_title">隐藏 Wi-Fi 网络活动指示器</string>
+    <string name="statusbar_bluetooth_battery_only_title">隐藏蓝牙图标并显示蓝牙电量</string>
+    <string name="statusbar_bluetooth_battery_only_summary">隐藏系统蓝牙标识，并解除蓝牙电量图标在状态栏和控制中心的默认屏蔽。</string>
     <string name="statusbar_swap_wifi_mobile_title">交换 Wi-Fi 与移动网络位置</string>
     <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
     <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>

@@ -1,8 +1,6 @@
 package com.oninxl.prismsonal.hook;
 
 import com.oninxl.prismsonal.ModuleEntry;
-import com.oninxl.prismsonal.util.PreferenceStore;
-import com.oninxl.prismsonal.util.RemotePreferenceReader;
 import io.github.libxposed.api.XposedModuleInterface;
 
 /**
@@ -24,12 +22,9 @@ public final class HookDispatcher {
         ClassLoader classLoader = param.getDefaultClassLoader();
 
         if (PACKAGE_SYSTEM_UI.equals(packageName)) {
-            if (RemotePreferenceReader.isAnyEnabled(module, PreferenceStore.SYSTEM_UI_FEATURE_KEYS)
-                    || RemotePreferenceReader.isAnyIconModeActive(module)) {
-                systemUiHooks.prepare(classLoader);
-            } else {
-                module.info("SystemUI 所有已实现功能均关闭，跳过 Hook 安装");
-            }
+            // 图标开关是在 SystemUI 运行后才可能改变的。始终安装轻量的拦截点，
+            // 由每次回调读取远程偏好，避免因启动时读取到旧值而需要多次重启。
+            systemUiHooks.prepare(classLoader);
         }
     }
 

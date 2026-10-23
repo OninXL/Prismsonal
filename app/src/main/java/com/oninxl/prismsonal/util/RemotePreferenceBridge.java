@@ -133,7 +133,8 @@ public final class RemotePreferenceBridge {
                 }
             }
             if (changed) {
-                editor.apply();
+                // SystemUI 可能在用户切换开关后立即重启，不能让远程配置停留在异步队列中。
+                editor.commit();
             }
         } catch (Throwable ignored) {
             // 远程服务异常不能影响设置页，服务恢复后完整同步会再次执行。
@@ -153,7 +154,7 @@ public final class RemotePreferenceBridge {
             } else {
                 editor.remove(key);
             }
-            editor.apply();
+            editor.commit();
         } catch (Throwable ignored) {
             // 保留本地值；下次服务重连时会补全同步。
         }
