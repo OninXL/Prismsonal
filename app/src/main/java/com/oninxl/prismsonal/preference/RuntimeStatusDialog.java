@@ -73,13 +73,22 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 .append("已开启 = 配置已保存到本地。\n")
                 .append("配置已同步 = LSPosed 远程配置与本地一致。\n")
                 .append("Hook 已安装 = 当前 ROM 的目标签名已匹配。\n")
-                .append("已真实生效 = 目标界面行为已经被本模块拦截。\n\n");
+                .append("Hook 已调用 = 目标执行路径已被拦截，仍须以实际界面为准。\n\n");
 
         for (Feature feature : FEATURES) {
             report.append(feature.label).append("：");
-            boolean enabled = PreferenceStore.isFeatureEnabled(context, feature.key);
+            boolean modeFeature = feature.iconMode;
+            String mode = modeFeature ? PreferenceStore.getIconMode(context, feature.key) : null;
+            if (modeFeature && PreferenceStore.ICON_MODE_DEFAULT.equals(mode)) {
+                report.append("默认\n");
+                continue;
+            }
+            if (modeFeature) {
+                report.append(iconModeLabel(mode)).append("，");
+            }
+            boolean enabled = modeFeature || PreferenceStore.isFeatureEnabled(context, feature.key);
             boolean remoteConnected = RemotePreferenceBridge.isRemoteServiceConnected();
-            boolean synced = RemotePreferenceBridge.isFeatureSynced(context, feature.key);
+            boolean synced = RemotePreferenceBridge.isValueSynced(context, feature.key);
             if (!enabled) {
                 if (remoteConnected && !synced) {
                     report.append("本地已关闭，等待 LSPosed 远程配置同步\n");
@@ -93,7 +102,7 @@ public final class RuntimeStatusDialog extends DialogFragment {
             } else if (!synced) {
                 report.append("已开启，LSPosed 远程配置同步中\n");
             } else if (logs.contains("功能命中: " + feature.key)) {
-                report.append("已真实生效\n");
+                report.append("Hook 已调用，请以实际界面为准\n");
             } else if (logs.contains("已安装 Hook: " + feature.hookIdPrefix)) {
                 report.append("Hook 已安装，等待目标界面实际调用\n");
             } else if (logs.contains(feature.unsupportedMarker)) {
@@ -127,24 +136,23 @@ public final class RuntimeStatusDialog extends DialogFragment {
 
     private static Feature[] createFeatures() {
         return new Feature[]{
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI, "隐藏 Wi-Fi 图标"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_WIFI_MODE, "Wi-Fi 图标"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY, "隐藏 Wi-Fi 网络活动指示器",
                         "systemui.statusbar.wifi-flow", "Wi-Fi 网络活动指示器不支持"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE, "交换 Wi-Fi 与移动网络位置",
                         "systemui.statusbar.icon-order", "交换 Wi-Fi 与移动网络不支持"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD, "隐藏 Wi-Fi 标准标识"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT, "隐藏热点图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE, "隐藏飞行模式图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH, "隐藏蓝牙图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY, "隐藏蓝牙电量图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_LOCATION, "隐藏定位图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE, "隐藏麦克风提示"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_NFC, "隐藏 NFC 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VPN, "隐藏 VPN 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME, "隐藏音量图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_DND, "隐藏勿扰图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH, "隐藏隐身模式图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_MUTE, "隐藏通话静音图标"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_WIFI_STANDARD_MODE, "Wi-Fi 标准"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_HOTSPOT_MODE, "Wi-Fi 热点"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_AIRPLANE_MODE, "飞行模式"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_MODE, "蓝牙"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_BATTERY_MODE, "蓝牙电量"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_LOCATION_MODE, "位置信息"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_MICROPHONE_MODE, "麦克风"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_NFC_MODE, "NFC"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_VPN_MODE, "VPN"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_VOLUME_MODE, "静音/音量"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_DND_MODE, "勿扰模式"),
+                iconMode(PreferenceStore.KEY_STATUS_BAR_STEALTH_MODE, "隐身模式"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON, "隐藏电池图标"),
                 battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT, "隐藏电量数字"),
                 battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK, "隐藏百分号"),
@@ -169,6 +177,11 @@ public final class RuntimeStatusDialog extends DialogFragment {
         };
     }
 
+    private static Feature iconMode(String key, String label) {
+        return new Feature(key, label, "systemui.statusbar.icon-",
+                "状态栏图标隐藏不支持", true);
+    }
+
     private static Feature icon(String key, String label) {
         return new Feature(key, label, "systemui.statusbar.icon-",
                 "状态栏图标隐藏不支持");
@@ -184,17 +197,34 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 "状态栏信息显示不支持");
     }
 
+    private static String iconModeLabel(String mode) {
+        return switch (mode) {
+            case PreferenceStore.ICON_MODE_ALWAYS_SHOW -> "始终显示";
+            case PreferenceStore.ICON_MODE_ONLY_CONTROL_CENTER -> "仅在控制中心显示";
+            case PreferenceStore.ICON_MODE_ONLY_STATUS_BAR -> "仅在状态栏显示";
+            case PreferenceStore.ICON_MODE_ALWAYS_HIDE -> "始终隐藏";
+            default -> "默认";
+        };
+    }
+
     private static final class Feature {
         final String key;
         final String label;
         final String hookIdPrefix;
         final String unsupportedMarker;
+        final boolean iconMode;
 
         Feature(String key, String label, String hookIdPrefix, String unsupportedMarker) {
+            this(key, label, hookIdPrefix, unsupportedMarker, false);
+        }
+
+        Feature(String key, String label, String hookIdPrefix, String unsupportedMarker,
+                boolean iconMode) {
             this.key = key;
             this.label = label;
             this.hookIdPrefix = hookIdPrefix;
             this.unsupportedMarker = unsupportedMarker;
+            this.iconMode = iconMode;
         }
     }
 }

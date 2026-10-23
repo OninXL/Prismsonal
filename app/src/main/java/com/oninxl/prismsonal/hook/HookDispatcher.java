@@ -24,7 +24,8 @@ public final class HookDispatcher {
         ClassLoader classLoader = param.getDefaultClassLoader();
 
         if (PACKAGE_SYSTEM_UI.equals(packageName)) {
-            if (RemotePreferenceReader.isAnyEnabled(module, PreferenceStore.SYSTEM_UI_FEATURE_KEYS)) {
+            if (RemotePreferenceReader.isAnyEnabled(module, PreferenceStore.SYSTEM_UI_FEATURE_KEYS)
+                    || RemotePreferenceReader.isAnyIconModeActive(module)) {
                 systemUiHooks.prepare(classLoader);
             } else {
                 module.info("SystemUI 所有已实现功能均关闭，跳过 Hook 安装");

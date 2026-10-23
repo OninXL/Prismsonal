@@ -50,6 +50,58 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_WIRED_HEADSET = "systemui_statusbar_hide_wired_headset";
     public static final String KEY_STATUS_BAR_HIDE_WIRELESS_HEADSET = "systemui_statusbar_hide_wireless_headset";
 
+    public static final String KEY_STATUS_BAR_WIFI_MODE = "systemui_statusbar_icon_wifi_mode";
+    public static final String KEY_STATUS_BAR_WIFI_STANDARD_MODE = "systemui_statusbar_icon_wifi_standard_mode";
+    public static final String KEY_STATUS_BAR_HOTSPOT_MODE = "systemui_statusbar_icon_hotspot_mode";
+    public static final String KEY_STATUS_BAR_AIRPLANE_MODE = "systemui_statusbar_icon_airplane_mode";
+    public static final String KEY_STATUS_BAR_BLUETOOTH_MODE = "systemui_statusbar_icon_bluetooth_mode";
+    public static final String KEY_STATUS_BAR_BLUETOOTH_BATTERY_MODE = "systemui_statusbar_icon_bluetooth_battery_mode";
+    public static final String KEY_STATUS_BAR_LOCATION_MODE = "systemui_statusbar_icon_location_mode";
+    public static final String KEY_STATUS_BAR_MICROPHONE_MODE = "systemui_statusbar_icon_microphone_mode";
+    public static final String KEY_STATUS_BAR_NFC_MODE = "systemui_statusbar_icon_nfc_mode";
+    public static final String KEY_STATUS_BAR_VPN_MODE = "systemui_statusbar_icon_vpn_mode";
+    public static final String KEY_STATUS_BAR_VOLUME_MODE = "systemui_statusbar_icon_volume_mode";
+    public static final String KEY_STATUS_BAR_DND_MODE = "systemui_statusbar_icon_dnd_mode";
+    public static final String KEY_STATUS_BAR_STEALTH_MODE = "systemui_statusbar_icon_stealth_mode";
+
+    public static final String ICON_MODE_DEFAULT = "0";
+    public static final String ICON_MODE_ALWAYS_SHOW = "1";
+    public static final String ICON_MODE_ONLY_CONTROL_CENTER = "11";
+    public static final String ICON_MODE_ONLY_STATUS_BAR = "12";
+    public static final String ICON_MODE_ALWAYS_HIDE = "2";
+
+    public static final String[] ICON_MODE_KEYS = {
+            KEY_STATUS_BAR_WIFI_MODE,
+            KEY_STATUS_BAR_WIFI_STANDARD_MODE,
+            KEY_STATUS_BAR_HOTSPOT_MODE,
+            KEY_STATUS_BAR_AIRPLANE_MODE,
+            KEY_STATUS_BAR_BLUETOOTH_MODE,
+            KEY_STATUS_BAR_BLUETOOTH_BATTERY_MODE,
+            KEY_STATUS_BAR_LOCATION_MODE,
+            KEY_STATUS_BAR_MICROPHONE_MODE,
+            KEY_STATUS_BAR_NFC_MODE,
+            KEY_STATUS_BAR_VPN_MODE,
+            KEY_STATUS_BAR_VOLUME_MODE,
+            KEY_STATUS_BAR_DND_MODE,
+            KEY_STATUS_BAR_STEALTH_MODE
+    };
+
+    private static final String[] LEGACY_ICON_HIDE_KEYS = {
+            KEY_STATUS_BAR_HIDE_WIFI,
+            KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
+            KEY_STATUS_BAR_HIDE_HOTSPOT,
+            KEY_STATUS_BAR_HIDE_AIRPLANE,
+            KEY_STATUS_BAR_HIDE_BLUETOOTH,
+            KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
+            KEY_STATUS_BAR_HIDE_LOCATION,
+            KEY_STATUS_BAR_HIDE_MICROPHONE,
+            KEY_STATUS_BAR_HIDE_NFC,
+            KEY_STATUS_BAR_HIDE_VPN,
+            KEY_STATUS_BAR_HIDE_VOLUME,
+            KEY_STATUS_BAR_HIDE_DND,
+            KEY_STATUS_BAR_HIDE_STEALTH
+    };
+
     public static final String KEY_STATUS_BAR_HIDE_BATTERY_ICON = "systemui_statusbar_hide_battery_icon";
     public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT = "systemui_statusbar_hide_battery_percent";
     public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK = "systemui_statusbar_hide_battery_percent_mark";
@@ -75,22 +127,8 @@ public final class PreferenceStore {
     public static final String KEY_RUNTIME_LOG_TOKEN = "runtime_log_token";
 
     public static final String[] SYSTEM_UI_FEATURE_KEYS = {
-            KEY_STATUS_BAR_HIDE_VPN,
-            KEY_STATUS_BAR_HIDE_BLUETOOTH,
-            KEY_STATUS_BAR_HIDE_NFC,
-            KEY_STATUS_BAR_HIDE_LOCATION,
-            KEY_STATUS_BAR_HIDE_HOTSPOT,
-            KEY_STATUS_BAR_HIDE_DND,
-            KEY_STATUS_BAR_HIDE_VOLUME,
-            KEY_STATUS_BAR_HIDE_AIRPLANE,
-            KEY_STATUS_BAR_HIDE_WIFI,
             KEY_STATUS_BAR_HIDE_WIFI_ACTIVITY,
             KEY_STATUS_BAR_SWAP_WIFI_MOBILE,
-            KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
-            KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY,
-            KEY_STATUS_BAR_HIDE_MICROPHONE,
-            KEY_STATUS_BAR_HIDE_STEALTH,
-            KEY_STATUS_BAR_HIDE_MUTE,
             KEY_STATUS_BAR_HIDE_BATTERY_ICON,
             KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
             KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
@@ -144,6 +182,44 @@ public final class PreferenceStore {
                 .putString(KEY_RUNTIME_LOG_TOKEN, Base64.encodeToString(bytes, Base64.NO_WRAP))
                 // 日志桥会在其他进程启动时立刻读取该值，首次创建必须同步落盘。
                 .commit();
+    }
+
+    /** 将 0.3.0 的布尔隐藏项无损迁移为五档显示策略。 */
+    public static void migrateIconDisplayModes(Context context) {
+        SharedPreferences preferences = local(context);
+        SharedPreferences.Editor editor = preferences.edit();
+        boolean changed = false;
+        for (int index = 0; index < ICON_MODE_KEYS.length; index++) {
+            String legacyKey = LEGACY_ICON_HIDE_KEYS[index];
+            Object legacyValue = preferences.getAll().get(legacyKey);
+            if (preferences.contains(ICON_MODE_KEYS[index]) || !(legacyValue instanceof Boolean)) {
+                continue;
+            }
+            editor.putString(ICON_MODE_KEYS[index], (Boolean) legacyValue
+                    ? ICON_MODE_ALWAYS_HIDE : ICON_MODE_DEFAULT);
+            editor.remove(legacyKey);
+            changed = true;
+        }
+        // 该项已从图标管理移除，避免旧远程配置继续干预系统界面。
+        if (preferences.contains(KEY_STATUS_BAR_HIDE_MUTE)) {
+            editor.remove(KEY_STATUS_BAR_HIDE_MUTE);
+            changed = true;
+        }
+        if (changed) {
+            editor.apply();
+        }
+    }
+
+    public static String getIconMode(Context context, String key) {
+        return local(context).getString(key, ICON_MODE_DEFAULT);
+    }
+
+    public static boolean isIconModeActive(String mode) {
+        return !ICON_MODE_DEFAULT.equals(mode);
+    }
+
+    public static boolean hidesIconInStatusBar(String mode) {
+        return ICON_MODE_ALWAYS_HIDE.equals(mode) || ICON_MODE_ONLY_CONTROL_CENTER.equals(mode);
     }
 
     public static boolean isFeatureKey(String key) {

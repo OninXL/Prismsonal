@@ -31,6 +31,7 @@ public final class SettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         PreferenceStore.ensureRuntimeLogToken(this);
+        PreferenceStore.migrateIconDisplayModes(this);
         RemotePreferenceBridge.initialize(getApplicationContext());
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);

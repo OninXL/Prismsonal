@@ -47,4 +47,17 @@ public final class RemotePreferenceReader {
             return fallback;
         }
     }
+
+    public static String getIconMode(XposedInterface module, String key) {
+        return getString(module, key, PreferenceStore.ICON_MODE_DEFAULT);
+    }
+
+    public static boolean isAnyIconModeActive(XposedInterface module) {
+        for (String key : PreferenceStore.ICON_MODE_KEYS) {
+            if (PreferenceStore.isIconModeActive(getIconMode(module, key))) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

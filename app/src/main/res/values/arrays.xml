@@ -77,4 +77,19 @@
         <item>15</item>
         <item>-1</item>
     </string-array>
+
+    <string-array name="statusbar_icon_display_modes">
+        <item>默认</item>
+        <item>始终显示</item>
+        <item>仅在控制中心显示</item>
+        <item>仅在状态栏显示</item>
+        <item>始终隐藏</item>
+    </string-array>
+    <string-array name="statusbar_icon_display_mode_values">
+        <item>0</item>
+        <item>1</item>
+        <item>11</item>
+        <item>12</item>
+        <item>2</item>
+    </string-array>
 </resources>

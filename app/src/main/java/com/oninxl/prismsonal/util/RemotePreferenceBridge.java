@@ -51,6 +51,11 @@ public final class RemotePreferenceBridge {
 
     /** 设置页诊断使用：只有远程值和本地值相同才可认为 Hook 进程能读到当前配置。 */
     public static boolean isFeatureSynced(Context context, String key) {
+        return isValueSynced(context, key);
+    }
+
+    /** 布尔开关与列表选项共用的同步判定。 */
+    public static boolean isValueSynced(Context context, String key) {
         RemotePreferenceBridge current;
         synchronized (INSTANCE_LOCK) {
             current = instance;
@@ -63,8 +68,9 @@ public final class RemotePreferenceBridge {
             return false;
         }
         try {
-            boolean localValue = PreferenceStore.isFeatureEnabled(context, key);
-            return remote.getBoolean(key, false) == localValue;
+            Object localValue = PreferenceStore.local(context).getAll().get(key);
+            Object remoteValue = remote.getAll().get(key);
+            return Objects.equals(localValue, remoteValue);
         } catch (Throwable ignored) {
             return false;
         }
