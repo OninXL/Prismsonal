@@ -58,6 +58,7 @@ public final class SystemUiHooks {
         new WifiIndicatorController(module, hooks, observedFeatures).install(classLoader);
         installBatteryMeterHook(classLoader);
         installMobileTypeHook(classLoader);
+        new MobileSignalController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarIconLayoutController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarClockController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarTextIndicatorController(module, hooks, observedFeatures).install(classLoader);
@@ -85,12 +86,6 @@ public final class SystemUiHooks {
                     arguments[1] = false;
                     reportObserved(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY,
                             "系统蓝牙图标已隐藏: " + slot);
-                    return chain.proceed(arguments);
-                }
-                if (isBluetoothBatterySlot(slot)) {
-                    arguments[1] = true;
-                    reportObserved(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY,
-                            "蓝牙电量图标已允许显示: " + slot);
                     return chain.proceed(arguments);
                 }
             }
@@ -131,11 +126,6 @@ public final class SystemUiHooks {
                     if (isBluetoothIconSlot(slot) && hideIconHolder(chain.getArg(1))) {
                         reportObserved(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY,
                                 "系统蓝牙图标对象已隐藏: " + slot);
-                        return chain.proceed();
-                    } else if (isBluetoothBatterySlot(slot)
-                            && showIconHolder(chain.getArg(1))) {
-                        reportObserved(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY,
-                                "蓝牙电量图标对象已允许显示: " + slot);
                         return chain.proceed();
                     }
                 }
@@ -188,8 +178,6 @@ public final class SystemUiHooks {
         if (statusBar == null && controlCenter == null) {
             return;
         }
-        applyHiddenIcon(statusBar, controlCenter, PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI,
-                "wifi", "demo_wifi", "slave_wifi", "wifi_slave", "wifi_signal");
         applyHiddenIcon(statusBar, controlCenter, PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
                 "wifi_standard");
         applyHiddenIcon(statusBar, controlCenter, PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE,
@@ -234,7 +222,7 @@ public final class SystemUiHooks {
         removeBlockedSlots(statusBar, "bluetooth_battery", "bluetooth_handsfree_battery");
         removeBlockedSlots(controlCenter, "bluetooth_battery", "bluetooth_handsfree_battery");
         reportObserved(PreferenceStore.KEY_STATUS_BAR_BLUETOOTH_BATTERY_ONLY,
-                "系统蓝牙图标已隐藏，蓝牙电量图标已允许显示");
+                "系统蓝牙图标已隐藏，蓝牙电量图标交由系统按连接状态显示");
     }
 
     private static void updateBlockedSlots(List<String> slots, String... names) {
@@ -381,7 +369,6 @@ public final class SystemUiHooks {
 
     private boolean hasConfiguredIconPolicy() {
         return RemotePreferenceReader.isAnyEnabled(module,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT,
                 PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE,
@@ -397,10 +384,6 @@ public final class SystemUiHooks {
 
     private boolean hideIconHolder(Object holder) {
         return setIconHolderVisibility(holder, false);
-    }
-
-    private boolean showIconHolder(Object holder) {
-        return setIconHolderVisibility(holder, true);
     }
 
     private static boolean setIconHolderVisibility(Object holder, boolean visible) {
@@ -545,39 +528,21 @@ public final class SystemUiHooks {
         keys.put("microphone", PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE);
         keys.put("mic", PreferenceStore.KEY_STATUS_BAR_HIDE_MICROPHONE);
         keys.put("hotspot", PreferenceStore.KEY_STATUS_BAR_HIDE_HOTSPOT);
-        keys.put("wifi_signal", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
-        keys.put("wifi_slave", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
-        keys.put("slave_wifi", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
-        keys.put("demo_wifi", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
         keys.put("zen", PreferenceStore.KEY_STATUS_BAR_HIDE_DND);
         keys.put("dnd", PreferenceStore.KEY_STATUS_BAR_HIDE_DND);
         keys.put("volume", PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME);
         keys.put("airplane", PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE);
         keys.put("airplane_mode", PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE);
         keys.put("demo_airplane", PreferenceStore.KEY_STATUS_BAR_HIDE_AIRPLANE);
-        keys.put("wifi", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI);
         keys.put("wifi_standard", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD);
         keys.put("stealth", PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH);
         keys.put("quiet_mode", PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH);
         keys.put("battery", PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON);
-        keys.put("no_sim", PreferenceStore.KEY_STATUS_BAR_HIDE_NO_SIM);
-        keys.put("mobile", PreferenceStore.KEY_STATUS_BAR_HIDE_SIM1);
-        keys.put("mobile2", PreferenceStore.KEY_STATUS_BAR_HIDE_SIM2);
-        keys.put("hd", PreferenceStore.KEY_STATUS_BAR_HIDE_HD);
-        keys.put("hd2", PreferenceStore.KEY_STATUS_BAR_HIDE_HD);
-        keys.put("roaming", PreferenceStore.KEY_STATUS_BAR_HIDE_ROAMING);
-        keys.put("vowifi", PreferenceStore.KEY_STATUS_BAR_HIDE_VOWIFI);
-        keys.put("volte", PreferenceStore.KEY_STATUS_BAR_HIDE_VOLTE);
         return Collections.unmodifiableMap(keys);
     }
 
     private static boolean isBluetoothIconSlot(String slot) {
         return "bluetooth".equals(slot) || "bluetooth_connected".equals(slot);
-    }
-
-    private static boolean isBluetoothBatterySlot(String slot) {
-        return "bluetooth_battery".equals(slot)
-                || "bluetooth_handsfree_battery".equals(slot);
     }
 
     interface MethodPredicate {

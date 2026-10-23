@@ -45,7 +45,7 @@
     <string name="statusbar_icons_title">图标管理</string>
     <string name="statusbar_icons_summary">隐藏指定状态栏图标；实际命中会写入运行状态</string>
     <string name="statusbar_mobile_title">移动网络</string>
-    <string name="statusbar_mobile_summary">隐藏指定移动图标或自定义网络类型文本</string>
+    <string name="statusbar_mobile_summary">控制移动信号显示逻辑、双排信号图标和网络类型文本</string>
     <string name="statusbar_network_speed_title">网速指示器</string>
     <string name="statusbar_network_speed_summary">独立采样流量并显示在状态栏</string>
     <string name="statusbar_battery_style_title">电池图标与百分比</string>
@@ -60,9 +60,8 @@
     <string name="statusbar_icons_status_category">状态</string>
     <string name="statusbar_icons_call_category">通话与互联</string>
     <string name="statusbar_icons_notification_category">通知图标</string>
-    <string name="statusbar_hide_wifi_title">隐藏 Wi-Fi 图标</string>
     <string name="statusbar_bluetooth_battery_only_title">隐藏蓝牙图标并显示蓝牙电量</string>
-    <string name="statusbar_bluetooth_battery_only_summary">隐藏系统蓝牙标识，并解除蓝牙电量图标在状态栏和控制中心的默认屏蔽。</string>
+    <string name="statusbar_bluetooth_battery_only_summary">隐藏系统蓝牙标识；仅在设备已连接且系统提供电量时显示蓝牙电量，断开后由系统自动隐藏。</string>
     <string name="statusbar_swap_wifi_mobile_title">交换 Wi-Fi 与移动网络位置</string>
     <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
     <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>
@@ -83,15 +82,11 @@
     <string name="statusbar_notification_limit_enable_title">限制通知图标数量</string>
     <string name="statusbar_notification_limit_title">最多显示</string>
 
-    <string name="statusbar_mobile_icons_category">移动网络图标</string>
+    <string name="statusbar_mobile_signal_category">移动信号</string>
     <string name="statusbar_mobile_type_category">移动网络类型</string>
-    <string name="statusbar_hide_no_sim_title">隐藏无 SIM 图标</string>
-    <string name="statusbar_hide_sim1_title">隐藏 SIM 1 信号图标</string>
-    <string name="statusbar_hide_sim2_title">隐藏 SIM 2 信号图标</string>
-    <string name="statusbar_hide_hd_title">隐藏 HD 图标</string>
-    <string name="statusbar_hide_roaming_title">隐藏漫游图标</string>
-    <string name="statusbar_hide_vowifi_title">隐藏 VoWiFi 图标</string>
-    <string name="statusbar_hide_volte_title">隐藏 VoLTE 图标</string>
+    <string name="statusbar_mobile_signal_mode_title">移动信号显示逻辑</string>
+    <string name="statusbar_mobile_dual_row_title">双排移动网络图标</string>
+    <string name="statusbar_mobile_dual_row_summary">双卡时将两个信号图标叠为双排；仅可与“默认”信号显示逻辑同时使用。配置同步后重启一次 SystemUI 或设备。</string>
     <string name="statusbar_mobile_custom_type_title">自定义网络类型文本</string>
     <string name="statusbar_mobile_custom_type_text_title">网络类型文本</string>
 

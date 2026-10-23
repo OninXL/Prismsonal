@@ -77,7 +77,7 @@ public final class RuntimeStatusDialog extends DialogFragment {
 
         for (Feature feature : FEATURES) {
             report.append(feature.label).append("：");
-            boolean enabled = PreferenceStore.isFeatureEnabled(context, feature.key);
+            boolean enabled = feature.isEnabled(context);
             boolean remoteConnected = RemotePreferenceBridge.isRemoteServiceConnected();
             boolean synced = RemotePreferenceBridge.isValueSynced(context, feature.key);
             if (!enabled) {
@@ -85,8 +85,11 @@ public final class RuntimeStatusDialog extends DialogFragment {
                     report.append("本地已关闭，等待 LSPosed 远程配置同步\n");
                     continue;
                 }
-                report.append("关闭\n");
+                report.append(feature.usesStringMode ? "默认\n" : "关闭\n");
                 continue;
+            }
+            if (feature.usesStringMode) {
+                report.append(feature.modeDescription(context)).append("，");
             }
             if (!remoteConnected) {
                 report.append("已开启，等待 LSPosed 服务连接并同步配置\n");
@@ -127,7 +130,6 @@ public final class RuntimeStatusDialog extends DialogFragment {
 
     private static Feature[] createFeatures() {
         return new Feature[]{
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI, "隐藏 Wi-Fi 图标"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE, "交换 Wi-Fi 与移动网络位置",
                         "systemui.statusbar.icon-order", "交换 Wi-Fi 与移动网络不支持"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD, "隐藏 Wi-Fi 标准标识"),
@@ -147,13 +149,9 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK, "隐藏百分号"),
                 battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_CHARGING, "隐藏充电指示器"),
                 battery(PreferenceStore.KEY_STATUS_BAR_BATTERY_STYLE_ENABLED, "自定义电池文本样式"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_NO_SIM, "隐藏无 SIM 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_SIM1, "隐藏 SIM 1 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_SIM2, "隐藏 SIM 2 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_HD, "隐藏 HD 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_ROAMING, "隐藏漫游图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOWIFI, "隐藏 VoWiFi 图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLTE, "隐藏 VoLTE 图标"),
+                signalMode(),
+                new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED, "双排移动网络图标",
+                        "systemui.statusbar.mobile-signal", "移动网络图标不支持"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED, "自定义网络类型文本",
                         "systemui.statusbar.mobile-type", "移动网络类型自定义不支持"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED, "自定义状态栏时钟",
@@ -181,16 +179,45 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 "状态栏信息显示不支持");
     }
 
+    private static Feature signalMode() {
+        return new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "移动信号显示逻辑",
+                "systemui.statusbar.mobile-signal", "移动网络图标不支持", true);
+    }
+
     private static final class Feature {
         final String key;
         final String label;
         final String hookIdPrefix;
         final String unsupportedMarker;
+        final boolean usesStringMode;
         Feature(String key, String label, String hookIdPrefix, String unsupportedMarker) {
+            this(key, label, hookIdPrefix, unsupportedMarker, false);
+        }
+        Feature(String key, String label, String hookIdPrefix, String unsupportedMarker,
+                boolean usesStringMode) {
             this.key = key;
             this.label = label;
             this.hookIdPrefix = hookIdPrefix;
             this.unsupportedMarker = unsupportedMarker;
+            this.usesStringMode = usesStringMode;
+        }
+        boolean isEnabled(Context context) {
+            if (!usesStringMode) {
+                return PreferenceStore.isFeatureEnabled(context, key);
+            }
+            return !"0".equals(PreferenceStore.local(context).getString(key, "0"));
+        }
+        String modeDescription(Context context) {
+            switch (PreferenceStore.local(context).getString(key, "0")) {
+                case "1":
+                    return "非 Wi-Fi 下始终显示";
+                case "2":
+                    return "仅在连接时显示";
+                case "3":
+                    return "仅显示上网卡";
+                default:
+                    return "默认";
+            }
         }
     }
 }

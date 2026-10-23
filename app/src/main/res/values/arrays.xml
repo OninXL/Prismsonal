@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="statusbar_mobile_signal_modes">
+        <item>默认</item>
+        <item>非 Wi-Fi 下始终显示</item>
+        <item>仅在连接时显示</item>
+        <item>仅显示上网卡</item>
+    </string-array>
+    <string-array name="statusbar_mobile_signal_mode_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
     <!-- 与 META-INF/xposed/scope.list 保持一致，供 LSPosed Manager 显示。 -->
     <string-array name="xposed_scope">
         <item>com.android.systemui</item>

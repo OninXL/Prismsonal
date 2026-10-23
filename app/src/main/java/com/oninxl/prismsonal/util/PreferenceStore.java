@@ -20,7 +20,7 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_CLOCK = "systemui_statusbar_hide_clock";
     public static final String KEY_STATUS_BAR_HIDE_ALARM = "systemui_statusbar_hide_alarm";
     public static final String KEY_STATUS_BAR_HIDE_VPN = "systemui_statusbar_hide_vpn";
-    public static final String KEY_STATUS_BAR_HIDE_BLUETOOTH = "systemui_statusbar_hide_bluetooth";
+    private static final String KEY_STATUS_BAR_HIDE_BLUETOOTH = "systemui_statusbar_hide_bluetooth";
     public static final String KEY_STATUS_BAR_HIDE_NFC = "systemui_statusbar_hide_nfc";
     public static final String KEY_STATUS_BAR_HIDE_LOCATION = "systemui_statusbar_hide_location";
     public static final String KEY_STATUS_BAR_HIDE_HOTSPOT = "systemui_statusbar_hide_hotspot";
@@ -29,11 +29,11 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_VOLUME = "systemui_statusbar_hide_volume";
     public static final String KEY_STATUS_BAR_HIDE_AIRPLANE = "systemui_statusbar_hide_airplane";
 
-    public static final String KEY_STATUS_BAR_HIDE_WIFI = "systemui_statusbar_hide_wifi";
     public static final String KEY_STATUS_BAR_SWAP_WIFI_MOBILE = "systemui_statusbar_swap_wifi_mobile";
     public static final String KEY_STATUS_BAR_NOTIFICATION_LIMIT_ENABLED = "systemui_statusbar_notification_limit_enabled";
     public static final String KEY_STATUS_BAR_HIDE_WIFI_STANDARD = "systemui_statusbar_hide_wifi_standard";
-    public static final String KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY = "systemui_statusbar_hide_bluetooth_battery";
+    private static final String KEY_STATUS_BAR_HIDE_BLUETOOTH_BATTERY =
+            "systemui_statusbar_hide_bluetooth_battery";
     public static final String KEY_STATUS_BAR_HIDE_MICROPHONE = "systemui_statusbar_hide_microphone";
     public static final String KEY_STATUS_BAR_HIDE_DATA_SAVER = "systemui_statusbar_hide_data_saver";
     public static final String KEY_STATUS_BAR_HIDE_STEALTH = "systemui_statusbar_hide_stealth";
@@ -70,7 +70,7 @@ public final class PreferenceStore {
     };
 
     private static final String[] ICON_HIDE_KEYS = {
-            KEY_STATUS_BAR_HIDE_WIFI,
+            null,
             KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
             KEY_STATUS_BAR_HIDE_HOTSPOT,
             KEY_STATUS_BAR_HIDE_AIRPLANE,
@@ -90,13 +90,10 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK = "systemui_statusbar_hide_battery_percent_mark";
     public static final String KEY_STATUS_BAR_HIDE_BATTERY_CHARGING = "systemui_statusbar_hide_battery_charging";
 
-    public static final String KEY_STATUS_BAR_HIDE_NO_SIM = "systemui_statusbar_hide_no_sim";
-    public static final String KEY_STATUS_BAR_HIDE_SIM1 = "systemui_statusbar_hide_sim1";
-    public static final String KEY_STATUS_BAR_HIDE_SIM2 = "systemui_statusbar_hide_sim2";
-    public static final String KEY_STATUS_BAR_HIDE_HD = "systemui_statusbar_hide_hd";
-    public static final String KEY_STATUS_BAR_HIDE_ROAMING = "systemui_statusbar_hide_roaming";
-    public static final String KEY_STATUS_BAR_HIDE_VOWIFI = "systemui_statusbar_hide_vowifi";
-    public static final String KEY_STATUS_BAR_HIDE_VOLTE = "systemui_statusbar_hide_volte";
+    public static final String KEY_STATUS_BAR_MOBILE_SIGNAL_MODE =
+            "systemui_statusbar_mobile_signal_mode";
+    public static final String KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED =
+            "systemui_statusbar_mobile_dual_row_enabled";
     public static final String KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED = "systemui_statusbar_mobile_type_custom_enabled";
     public static final String KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED = "systemui_statusbar_clock_custom_enabled";
 
@@ -111,7 +108,6 @@ public final class PreferenceStore {
 
     public static final String[] SYSTEM_UI_FEATURE_KEYS = {
             KEY_STATUS_BAR_SWAP_WIFI_MOBILE,
-            KEY_STATUS_BAR_HIDE_WIFI,
             KEY_STATUS_BAR_HIDE_WIFI_STANDARD,
             KEY_STATUS_BAR_HIDE_HOTSPOT,
             KEY_STATUS_BAR_HIDE_AIRPLANE,
@@ -127,13 +123,8 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
             KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
             KEY_STATUS_BAR_HIDE_BATTERY_CHARGING,
-            KEY_STATUS_BAR_HIDE_NO_SIM,
-            KEY_STATUS_BAR_HIDE_SIM1,
-            KEY_STATUS_BAR_HIDE_SIM2,
-            KEY_STATUS_BAR_HIDE_HD,
-            KEY_STATUS_BAR_HIDE_ROAMING,
-            KEY_STATUS_BAR_HIDE_VOWIFI,
-            KEY_STATUS_BAR_HIDE_VOLTE,
+            KEY_STATUS_BAR_MOBILE_SIGNAL_MODE,
+            KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
             KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED,
             KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED,
             KEY_STATUS_BAR_NETWORK_SPEED_ENABLED,
@@ -155,6 +146,19 @@ public final class PreferenceStore {
             "performance_thermal_enabled",
             "performance_power_saver_enabled",
             "performance_mode_enabled"
+    };
+
+    /** 已从界面和 Hook 中移除的配置，设置页启动时同步删除远程残留。 */
+    private static final String[] REMOVED_FEATURE_KEYS = {
+            "systemui_statusbar_hide_wifi",
+            "systemui_statusbar_hide_no_sim",
+            "systemui_statusbar_hide_sim1",
+            "systemui_statusbar_hide_sim2",
+            "systemui_statusbar_hide_hd",
+            "systemui_statusbar_hide_roaming",
+            "systemui_statusbar_hide_vowifi",
+            "systemui_statusbar_hide_volte",
+            "systemui_statusbar_icon_wifi_mode"
     };
 
     private PreferenceStore() {
@@ -187,7 +191,7 @@ public final class PreferenceStore {
             String modeKey = OLD_ICON_MODE_KEYS[index];
             String legacyKey = ICON_HIDE_KEYS[index];
             Object modeValue = preferences.getAll().get(modeKey);
-            if (modeValue instanceof String && !preferences.contains(legacyKey)) {
+            if (legacyKey != null && modeValue instanceof String && !preferences.contains(legacyKey)) {
                 String mode = (String) modeValue;
                 boolean hidden = "2".equals(mode) || "11".equals(mode) || "12".equals(mode);
                 editor.putBoolean(legacyKey, hidden);
@@ -219,6 +223,12 @@ public final class PreferenceStore {
         if (preferences.contains("systemui_statusbar_hide_wifi_activity")) {
             editor.remove("systemui_statusbar_hide_wifi_activity");
             changed = true;
+        }
+        for (String key : REMOVED_FEATURE_KEYS) {
+            if (preferences.contains(key)) {
+                editor.remove(key);
+                changed = true;
+            }
         }
         if (changed) {
             // 迁移必须在远程偏好同步前完成，避免 SystemUI 读取到旧的混合配置。
