@@ -1,10 +1,6 @@
 package com.oninxl.prismsonal.hook;
 
-import android.annotation.SuppressLint;
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -14,10 +10,6 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
-import android.provider.Settings;
 import android.telephony.SubscriptionManager;
 import android.view.View;
 import android.view.ViewGroup;
@@ -32,7 +24,6 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -41,13 +32,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Android 17 的移动信号显示控制。
+ * HyperOS 状态栏的双卡合并信号图标。
  *
- * <p>HyperOS 4 的 {@code MiuiMobileIconBinder} 已直接消费 ViewModel 的 {@code isVisible}
- * StateFlow。这里在已确认的 binder 返回后替换该单一 Flow，不 Hook Kotlin collect 链或
- * 网络控制器内部状态，签名变化时会安全放弃，不会阻塞 SystemUI 的原始绑定流程。</p>
+ * <p>不替换 SystemUI 内部的 Kotlin Flow。不同版本的 Flow 字段和可见性语义变化很大，
+ * 直接替换会让整个功能失效。这里记录两张 SIM 的真实根视图，监听信号 ImageView 的资源更新，
+ * 并在主卡 ImageView 原位置绘制组合图标。</p>
  */
 final class MobileSignalController {
     private static final String[] MOBILE_BINDER_CLASSES = {
@@ -59,25 +52,22 @@ final class MobileSignalController {
     private static final String[] MOBILE_SIGNAL_CONTROLLER_CLASSES = {
             "com.android.systemui.statusbar.connectivity.MobileSignalController"
     };
-    private static final String BINDER_METHOD = "bind";
-    private static final String DUAL_ROW_TAG = "prismsonal.mobile.dual-row";
-    private static final String DEFAULT_DATA_CHANGED =
-            "android.intent.action.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED";
-    private static final String SIM_STATE_CHANGED = "android.intent.action.SIM_STATE_CHANGED";
+    private static final int INVALID_SUBSCRIPTION_ID = -1;
+    private static final Pattern LEVEL_TOKEN = Pattern.compile("(?:^|_)([0-5])(?:_|$)");
+    private static final Pattern LEVEL_SUFFIX = Pattern.compile("(?:level|signal)[^0-5]*([0-5])");
 
     private final ModuleEntry module;
     private final HookTemplate hooks;
     private final Set<String> observedFeatures;
-    private final Set<Object> replacedViewModels = Collections.newSetFromMap(
-            new ConcurrentHashMap<>());
-    private final Map<Integer, FlowState> visibilityFlows = new ConcurrentHashMap<>();
     private final Map<Integer, Integer> signalLevels = new ConcurrentHashMap<>();
     private final List<RootBinding> boundRoots = Collections.synchronizedList(new ArrayList<>());
-    private final Map<View, DualRowBinding> dualRows = Collections.synchronizedMap(
+    private final Map<ImageView, DualRowBinding> dualRows = Collections.synchronizedMap(
             new IdentityHashMap<>());
+    private final Map<ImageView, Integer> sourceSubscriptions = Collections.synchronizedMap(
+            new IdentityHashMap<>());
+    private final ThreadLocal<Boolean> applyingCombinedDrawable = new ThreadLocal<>();
 
     private volatile Context systemUiContext;
-    private volatile boolean callbacksRegistered;
     private volatile boolean unsupportedReported;
 
     MobileSignalController(ModuleEntry module, HookTemplate hooks, Set<String> observedFeatures) {
@@ -87,375 +77,165 @@ final class MobileSignalController {
     }
 
     void install(ClassLoader classLoader) {
-        if (signalMode() == 0 && !dualRowEnabled()) {
-            return;
-        }
+        // 开关关闭时也安装观察点，启用后下一次 SystemUI 刷新即可生效。
+        installMobileBinderHook(classLoader);
+        installModernMobileConstructors(classLoader);
+        installLegacySignalLevelHook(classLoader);
+        installImageHooks();
+    }
+
+    private void installMobileBinderHook(ClassLoader classLoader) {
         List<Method> targets = SystemUiHooks.findDeclaredMethods(classLoader, MOBILE_BINDER_CLASSES,
-                BINDER_METHOD, method -> method.getParameterCount() >= 3
+                "bind", method -> method.getParameterCount() >= 3
                         && ViewGroup.class.isAssignableFrom(method.getParameterTypes()[0]));
         if (targets.isEmpty()) {
-            reportUnsupported("未找到 MiuiMobileIconBinder.bind(ViewGroup, ..., ViewModel)");
+            reportUnsupported("未找到 MiuiMobileIconBinder.bind(ViewGroup, ...)");
             return;
         }
         for (Method target : targets) {
             String hookId = "systemui.statusbar.mobile-signal.binder."
-                    + target.getDeclaringClass().getName() + "."
                     + Integer.toHexString(target.toGenericString().hashCode());
             hooks.interceptOnce(hookId, target, chain -> {
                 Object result = chain.proceed();
                 try {
-                    onBinderBound(chain.getArgs().toArray());
+                    onMobileBound(chain.getArgs().toArray());
                 } catch (Throwable throwable) {
-                    // 只记录一次并继续原始 SystemUI 流程，防止某个 ROM 的字段变动导致重启循环。
-                    reportUnsupported("绑定参数不兼容: " + throwable.getClass().getSimpleName());
+                    reportUnsupported("移动网络绑定参数不兼容: "
+                            + throwable.getClass().getSimpleName());
                 }
                 return result;
             });
         }
-        if (dualRowEnabled()) {
-            installModernMobileViewHook(classLoader);
-            installSignalLevelHook(classLoader);
+    }
+
+    private void installModernMobileConstructors(ClassLoader classLoader) {
+        List<Constructor<?>> constructors = SystemUiHooks.findDeclaredConstructors(classLoader,
+                MODERN_MOBILE_VIEW_CLASSES);
+        for (Constructor<?> constructor : constructors) {
+            String hookId = "systemui.statusbar.mobile-signal.modern-view."
+                    + Integer.toHexString(constructor.toGenericString().hashCode());
+            hooks.interceptOnce(hookId, constructor, chain -> {
+                Object result = chain.proceed();
+                Object instance = chain.getThisObject();
+                if (instance instanceof ViewGroup) {
+                    ViewGroup root = (ViewGroup) instance;
+                    root.post(() -> trackRootFromView(root));
+                }
+                return result;
+            });
         }
     }
 
-    private void installSignalLevelHook(ClassLoader classLoader) {
+    private void installLegacySignalLevelHook(ClassLoader classLoader) {
         List<Method> targets = SystemUiHooks.findDeclaredMethods(classLoader,
                 MOBILE_SIGNAL_CONTROLLER_CLASSES, "notifyListeners",
                 method -> method.getParameterCount() == 0);
-        if (targets.isEmpty()) {
-            reportUnsupported("未找到 MobileSignalController.notifyListeners");
-            return;
-        }
         for (Method target : targets) {
-            String hookId = "systemui.statusbar.mobile-signal.level."
+            String hookId = "systemui.statusbar.mobile-signal.legacy-level."
                     + target.getDeclaringClass().getName();
             hooks.interceptOnce(hookId, target, chain -> {
                 Object result = chain.proceed();
-                updateSignalLevel(chain.getThisObject());
+                updateLegacySignalLevel(chain.getThisObject());
                 return result;
             });
         }
     }
 
-    private void installModernMobileViewHook(ClassLoader classLoader) {
-        List<Method> targets = SystemUiHooks.findDeclaredMethods(classLoader,
-                MODERN_MOBILE_VIEW_CLASSES, "constructAndBind",
-                method -> ViewGroup.class.isAssignableFrom(method.getReturnType()));
-        if (targets.isEmpty()) {
-            reportUnsupported("未找到 ModernStatusBarMobileView.constructAndBind");
-            return;
+    private void installImageHooks() {
+        try {
+            Method setImageResource = ImageView.class.getMethod("setImageResource", int.class);
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.image-resource", setImageResource,
+                    chain -> {
+                        Object result = chain.proceed();
+                        if (chain.getThisObject() instanceof ImageView
+                                && chain.getArg(0) instanceof Integer) {
+                            onImageResourceChanged((ImageView) chain.getThisObject(),
+                                    (Integer) chain.getArg(0));
+                        }
+                        return result;
+                    });
+        } catch (Throwable throwable) {
+            reportUnsupported("无法监听 ImageView.setImageResource");
         }
-        for (Method target : targets) {
-            String hookId = "systemui.statusbar.mobile-signal.view."
-                    + target.getDeclaringClass().getName() + "."
-                    + Integer.toHexString(target.toGenericString().hashCode());
-            hooks.interceptOnce(hookId, target, chain -> {
-                Object result = chain.proceed();
-                if (result instanceof ViewGroup) {
-                    ViewGroup root = (ViewGroup) result;
-                    Integer subId = getIntField(root, "subId");
-                    if (subId != null && subId >= 0) {
-                        trackRoot(subId, root);
-                    }
-                }
-                return result;
-            });
+        try {
+            Method setImageDrawable = ImageView.class.getMethod("setImageDrawable", Drawable.class);
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.image-drawable", setImageDrawable,
+                    chain -> {
+                        Object result = chain.proceed();
+                        if (!Boolean.TRUE.equals(applyingCombinedDrawable.get())
+                                && chain.getThisObject() instanceof ImageView) {
+                            onImageDrawableChanged((ImageView) chain.getThisObject(),
+                                    (Drawable) chain.getArg(0));
+                        }
+                        return result;
+                    });
+        } catch (Throwable throwable) {
+            reportUnsupported("无法监听 ImageView.setImageDrawable");
         }
     }
 
-    private void onBinderBound(Object[] arguments) {
-        if (signalMode() == 0 && !dualRowEnabled()) {
-            return;
-        }
-        if (arguments.length < 3 || !(arguments[0] instanceof ViewGroup) || arguments[2] == null) {
+    private void onMobileBound(Object[] arguments) {
+        if (arguments.length == 0 || !(arguments[0] instanceof ViewGroup)) {
             return;
         }
         ViewGroup root = (ViewGroup) arguments[0];
-        Object viewModel = arguments[2];
-        int subId = resolveSubId(viewModel, arguments);
-        if (subId < 0) {
-            reportUnsupported("无法从移动网络 ViewModel 读取订阅 ID");
-            return;
-        }
-
         Context context = root.getContext();
-        Context applicationContext = context == null ? null : context.getApplicationContext();
-        systemUiContext = applicationContext == null ? context : applicationContext;
-
-        FlowState state = visibilityFlows.get(subId);
-        if (!replacedViewModels.contains(viewModel)) {
-            FlowState replacement = createVisibilityFlow(viewModel);
-            if (replacement == null || !replaceVisibilityFlow(viewModel, replacement.readonlyFlow)) {
-                reportUnsupported("isVisible StateFlow 签名不兼容");
-                return;
+        if (context != null) {
+            systemUiContext = context.getApplicationContext();
+            if (systemUiContext == null) {
+                systemUiContext = context;
             }
-            replacedViewModels.add(viewModel);
-            visibilityFlows.put(subId, replacement);
-            state = replacement;
         }
-        if (state == null) {
+        int subId = resolveSubId(root, arguments);
+        if (subId == INVALID_SUBSCRIPTION_ID) {
+            reportUnsupported("无法读取移动网络订阅 ID");
             return;
         }
-        refreshVisibility(subId, state);
-        registerCallbacks(systemUiContext);
+        trackRoot(subId, root);
     }
 
-    private void updateSignalLevel(Object controller) {
-        if (!dualRowEnabled()) {
-            return;
-        }
-        try {
-            Object subscription = getFieldValue(controller, "mSubscriptionInfo");
-            Integer subId = invokeIntMethod(subscription, "getSubscriptionId");
-            Object state = getFieldValue(controller, "mCurrentState");
-            if (subId == null || state == null) {
-                return;
-            }
-            boolean connected = Boolean.TRUE.equals(getBooleanField(state, "connected"));
-            Integer level = null;
-            Object strength = getFieldValue(state, "signalStrength");
-            if (strength != null) {
-                level = invokeIntMethod(strength, "getMiuiLevel");
-            }
-            if (level == null) {
-                level = getIntField(state, "level");
-            }
-            signalLevels.put(subId, connected && level != null ? normalizeSignalLevel(level) : 0);
-            refreshDualRowsAsync();
-        } catch (Throwable ignored) {
-            // 仅影响自绘双排的等级更新；失败时继续使用现有图标的 drawable level 作为后备值。
+    private void trackRootFromView(ViewGroup root) {
+        int subId = firstValidSubId(getIntField(root, "subId"),
+                getIntField(root, "subscriptionId"), getIntField(root, "mSubId"));
+        if (subId != INVALID_SUBSCRIPTION_ID) {
+            trackRoot(subId, root);
         }
     }
 
-    private int resolveSubId(Object viewModel, Object[] arguments) {
-        Integer direct = getIntField(viewModel, "subId");
-        if (direct != null) {
+    private int resolveSubId(ViewGroup root, Object[] arguments) {
+        int direct = firstValidSubId(getIntField(root, "subId"),
+                getIntField(root, "subscriptionId"), getIntField(root, "mSubId"));
+        if (direct != INVALID_SUBSCRIPTION_ID) {
             return direct;
         }
-        Object interactor = getFieldValue(viewModel, "iconInteractor");
-        Integer fromInteractor = getIntField(interactor, "subId");
-        if (fromInteractor != null) {
-            return fromInteractor;
-        }
-        if (arguments.length > 1) {
-            Object commonImpl = getFieldValue(arguments[1], "commonImpl");
-            Integer fromCommon = invokeIntMethod(commonImpl, "getSubscriptionId");
-            if (fromCommon != null) {
-                return fromCommon;
+        for (Object argument : arguments) {
+            if (argument == null || argument instanceof View) {
+                continue;
+            }
+            int candidate = firstValidSubId(getIntField(argument, "subId"),
+                    getIntField(argument, "subscriptionId"), getIntField(argument, "mSubId"),
+                    invokeIntMethod(argument, "getSubscriptionId"));
+            if (candidate != INVALID_SUBSCRIPTION_ID) {
+                return candidate;
+            }
+            Object interactor = getFieldValue(argument, "iconInteractor");
+            candidate = firstValidSubId(getIntField(interactor, "subId"),
+                    getIntField(interactor, "subscriptionId"),
+                    invokeIntMethod(interactor, "getSubscriptionId"));
+            if (candidate != INVALID_SUBSCRIPTION_ID) {
+                return candidate;
             }
         }
-        return -1;
+        return INVALID_SUBSCRIPTION_ID;
     }
 
-    private FlowState createVisibilityFlow(Object viewModel) {
-        try {
-            ClassLoader loader = viewModel.getClass().getClassLoader();
-            Object currentFlow = getFieldValue(viewModel, "isVisible");
-            Object currentValue = getFlowValue(currentFlow);
-            boolean usesPair = currentValue != null
-                    && "kotlin.Pair".equals(currentValue.getClass().getName());
-            Object initialValue = usesPair ? createPair(loader, false) : Boolean.FALSE;
-            if (initialValue == null) {
-                return null;
+    private static int firstValidSubId(Integer... candidates) {
+        for (Integer candidate : candidates) {
+            if (candidate != null && candidate >= 0) {
+                return candidate;
             }
-
-            Class<?> stateFlowKt = Class.forName("kotlinx.coroutines.flow.StateFlowKt", false, loader);
-            Method mutableFactory = findStaticMethod(stateFlowKt, "MutableStateFlow", 1);
-            if (mutableFactory == null) {
-                return null;
-            }
-            mutableFactory.setAccessible(true);
-            Object mutable = mutableFactory.invoke(null, initialValue);
-            if (mutable == null) {
-                return null;
-            }
-
-            Class<?> readonlyClass = Class.forName("kotlinx.coroutines.flow.ReadonlyStateFlow", false, loader);
-            Constructor<?> readonlyConstructor = findCompatibleConstructor(readonlyClass, mutable);
-            if (readonlyConstructor == null) {
-                return null;
-            }
-            readonlyConstructor.setAccessible(true);
-            Object readonly = readonlyConstructor.newInstance(mutable);
-            Method setValue = findMethod(mutable.getClass(), "setValue", 1);
-            if (readonly == null || setValue == null) {
-                return null;
-            }
-            setValue.setAccessible(true);
-            return new FlowState(mutable, readonly, setValue, usesPair, loader);
-        } catch (Throwable ignored) {
-            return null;
         }
-    }
-
-    private boolean replaceVisibilityFlow(Object viewModel, Object replacement) {
-        Field field = findField(viewModel, "isVisible");
-        if (field == null || field.getType().isPrimitive()
-                || !field.getType().isAssignableFrom(replacement.getClass())) {
-            return false;
-        }
-        try {
-            field.setAccessible(true);
-            field.set(viewModel, replacement);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    // 代码仅在 SystemUI 注入进程执行，该进程具备网络与电话状态权限；模块 APK 不请求它们。
-    @SuppressLint("MissingPermission")
-    private void registerCallbacks(Context context) {
-        if (context == null || callbacksRegistered) {
-            return;
-        }
-        synchronized (this) {
-            if (callbacksRegistered) {
-                return;
-            }
-            try {
-                IntentFilter filter = new IntentFilter();
-                filter.addAction(DEFAULT_DATA_CHANGED);
-                filter.addAction(SIM_STATE_CHANGED);
-                filter.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
-                BroadcastReceiver receiver = new BroadcastReceiver() {
-                    @Override
-                    public void onReceive(Context receiverContext, Intent intent) {
-                        refreshAllVisibility();
-                    }
-                };
-                context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-            } catch (Throwable ignored) {
-                // 初始 bind 和网络回调仍可完成显示；广播在部分 ROM 受限时不是必须路径。
-            }
-            try {
-                ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
-                if (manager != null) {
-                    manager.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
-                        @Override
-                        public void onAvailable(Network network) {
-                            refreshAllVisibility();
-                        }
-
-                        @Override
-                        public void onLost(Network network) {
-                            refreshAllVisibility();
-                        }
-
-                        @Override
-                        public void onCapabilitiesChanged(Network network,
-                                NetworkCapabilities capabilities) {
-                            refreshAllVisibility();
-                        }
-                    });
-                }
-            } catch (Throwable ignored) {
-                // 网络回调不可用时仍会在下次 binder 调用和系统重启后更新。
-            }
-            callbacksRegistered = true;
-        }
-    }
-
-    private void refreshAllVisibility() {
-        for (Map.Entry<Integer, FlowState> entry : visibilityFlows.entrySet()) {
-            refreshVisibility(entry.getKey(), entry.getValue());
-        }
-        refreshDualRowsAsync();
-    }
-
-    private void refreshVisibility(int subId, FlowState state) {
-        boolean visible = shouldShowSignal(subId);
-        if (!state.setVisible(visible)) {
-            reportUnsupported("无法更新移动信号可见性 Flow");
-            return;
-        }
-        int mode = signalMode();
-        if (mode != 0) {
-            reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE,
-                    "移动信号显示逻辑已应用");
-        } else if (dualRowEnabled()) {
-            reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
-                    "双排移动网络图标已应用");
-        }
-    }
-
-    private boolean shouldShowSignal(int subId) {
-        int mode = signalMode();
-        if (isAirplaneMode()) {
-            return false;
-        }
-        boolean visible = mode != 1 || !isWifiConnected();
-        if (!visible) {
-            return false;
-        }
-        // 双排只保留 slot 0 的系统根视图；另一张 SIM 的实时强度由单一组合图标渲染。
-        return !dualRowEnabled() || isSingleSim() || slotIndex(subId) == 0;
-    }
-
-    private int signalMode() {
-        String value = RemotePreferenceReader.getString(module,
-                PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0");
-        try {
-            int mode = Integer.parseInt(value);
-            return mode == 1 ? 1 : 0;
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
-    }
-
-    private boolean dualRowEnabled() {
-        return RemotePreferenceReader.isEnabled(module,
-                PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED);
-    }
-
-    private boolean isAirplaneMode() {
-        Context context = systemUiContext;
-        try {
-            return context != null && Settings.Global.getInt(context.getContentResolver(),
-                    Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private boolean isWifiConnected() {
-        NetworkCapabilities capabilities = activeNetworkCapabilities();
-        return capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
-    }
-
-    @SuppressLint("MissingPermission")
-    private NetworkCapabilities activeNetworkCapabilities() {
-        Context context = systemUiContext;
-        if (context == null) {
-            return null;
-        }
-        try {
-            ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
-            Network network = manager == null ? null : manager.getActiveNetwork();
-            return network == null || manager == null ? null : manager.getNetworkCapabilities(network);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private int slotIndex(int subId) {
-        try {
-            return SubscriptionManager.getSlotIndex(subId);
-        } catch (Throwable ignored) {
-            return SubscriptionManager.INVALID_SIM_SLOT_INDEX;
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private boolean isSingleSim() {
-        Context context = systemUiContext;
-        try {
-            SubscriptionManager manager = context == null ? null
-                    : context.getSystemService(SubscriptionManager.class);
-            return manager != null && manager.getActiveSubscriptionInfoCount() <= 1;
-        } catch (Throwable ignored) {
-            return visibilityFlows.size() <= 1;
-        }
+        return INVALID_SUBSCRIPTION_ID;
     }
 
     private void trackRoot(int subId, ViewGroup root) {
@@ -471,16 +251,103 @@ final class MobileSignalController {
         refreshDualRowsAsync();
     }
 
+    private void updateLegacySignalLevel(Object controller) {
+        try {
+            Object subscription = getFieldValue(controller, "mSubscriptionInfo");
+            Integer subId = invokeIntMethod(subscription, "getSubscriptionId");
+            Object state = getFieldValue(controller, "mCurrentState");
+            if (subId == null || state == null) {
+                return;
+            }
+            Object strength = getFieldValue(state, "signalStrength");
+            Integer level = invokeIntMethod(strength, "getMiuiLevel");
+            if (level == null) {
+                level = getIntField(state, "level");
+            }
+            if (level != null) {
+                boolean connected = Boolean.TRUE.equals(getBooleanField(state, "connected"));
+                signalLevels.put(subId, connected ? normalizeSignalLevel(level) : 0);
+                refreshDualRowsAsync();
+            }
+        } catch (Throwable ignored) {
+            // 新管线通常不会经过旧控制器，信号资源监听仍会提供等级。
+        }
+    }
+
+    private void onImageResourceChanged(ImageView source, int resourceId) {
+        Integer subId = subscriptionForSource(source);
+        if (subId == null) {
+            return;
+        }
+        Integer level = levelFromResource(source, resourceId);
+        if (level != null) {
+            signalLevels.put(subId, level);
+        }
+        rememberStockDrawable(source, source.getDrawable());
+        refreshDualRowsAsync();
+    }
+
+    private void onImageDrawableChanged(ImageView source, Drawable drawable) {
+        Integer subId = subscriptionForSource(source);
+        if (subId == null) {
+            return;
+        }
+        rememberStockDrawable(source, drawable);
+        if (drawable != null && !(drawable instanceof DualSignalDrawable)) {
+            int level = drawable.getLevel();
+            if (level >= 0 && level <= 5) {
+                signalLevels.put(subId, normalizeSignalLevel(level));
+            }
+        }
+        refreshDualRowsAsync();
+    }
+
+    private Integer subscriptionForSource(ImageView source) {
+        synchronized (sourceSubscriptions) {
+            return sourceSubscriptions.get(source);
+        }
+    }
+
+    private void rememberStockDrawable(ImageView source, Drawable drawable) {
+        synchronized (dualRows) {
+            DualRowBinding binding = dualRows.get(source);
+            if (binding != null && drawable != null && drawable != binding.drawable) {
+                binding.primaryStockDrawable = drawable;
+            }
+        }
+    }
+
+    private static Integer levelFromResource(ImageView source, int resourceId) {
+        if (resourceId == 0) {
+            return 0;
+        }
+        String entryName;
+        try {
+            entryName = source.getResources().getResourceEntryName(resourceId);
+        } catch (Throwable ignored) {
+            return null;
+        }
+        String name = entryName == null ? "" : entryName.toLowerCase();
+        if (!name.contains("signal") && !name.contains("mobile") && !name.contains("cell")) {
+            return null;
+        }
+        if (name.contains("null") || name.contains("no_service") || name.contains("disconnected")) {
+            return 0;
+        }
+        Matcher suffix = LEVEL_SUFFIX.matcher(name);
+        if (suffix.find()) {
+            return normalizeSignalLevel(Integer.parseInt(suffix.group(1)));
+        }
+        Matcher tokens = LEVEL_TOKEN.matcher(name);
+        int level = -1;
+        while (tokens.find()) {
+            level = Integer.parseInt(tokens.group(1));
+        }
+        return level < 0 ? null : normalizeSignalLevel(level);
+    }
+
     private void refreshDualRowsAsync() {
-        Context context = systemUiContext;
-        if (context == null) {
-            return;
-        }
-        List<RootBinding> roots = rootSnapshot();
-        if (roots.isEmpty()) {
-            return;
-        }
-        for (RootBinding binding : roots) {
+        for (RootBinding binding : rootSnapshot()) {
             ViewGroup root = binding.root.get();
             if (root != null) {
                 root.post(this::refreshDualRows);
@@ -491,32 +358,170 @@ final class MobileSignalController {
 
     private void refreshDualRows() {
         if (!dualRowEnabled() || isSingleSim()) {
+            restoreAllDualRows();
             return;
         }
         List<RootBinding> roots = rootSnapshot();
-        roots.sort(Comparator.comparingInt(binding -> {
-            int slot = slotIndex(binding.subId);
-            return slot == SubscriptionManager.INVALID_SIM_SLOT_INDEX ? Integer.MAX_VALUE : slot;
-        }));
+        roots.sort(Comparator.comparingInt(binding -> subscriptionOrder(binding.subId)));
+        int primarySubId = primarySubscriptionId(roots);
         for (RootBinding primary : roots) {
-            if (slotIndex(primary.subId) != 0) {
-                continue;
-            }
             ViewGroup primaryRoot = primary.root.get();
-            if (primaryRoot == null) {
+            if (primaryRoot == null || primary.subId != primarySubId) {
                 continue;
             }
             for (RootBinding secondary : roots) {
-                if (secondary.subId == primary.subId || slotIndex(secondary.subId) <= 0) {
+                ViewGroup secondaryRoot = secondary.root.get();
+                if (secondaryRoot == null || secondary.subId == primary.subId
+                        || subscriptionOrder(secondary.subId) <= subscriptionOrder(primary.subId)
+                        || !isSameSurface(primaryRoot, secondaryRoot)) {
                     continue;
                 }
-                ViewGroup secondaryRoot = secondary.root.get();
-                if (secondaryRoot != null && primaryRoot.getParent() == secondaryRoot.getParent()
-                        && attachDualRow(primary.subId, primaryRoot, secondary.subId, secondaryRoot)) {
+                if (attachDualRow(primary.subId, primaryRoot, secondary.subId, secondaryRoot)) {
                     reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
                             "双排移动网络图标已渲染");
-                    break;
+                    return;
                 }
+            }
+        }
+    }
+
+    private int primarySubscriptionId(List<RootBinding> roots) {
+        for (RootBinding binding : roots) {
+            if (slotIndex(binding.subId) == 0) {
+                return binding.subId;
+            }
+        }
+        return roots.isEmpty() ? INVALID_SUBSCRIPTION_ID : roots.get(0).subId;
+    }
+
+    private int subscriptionOrder(int subId) {
+        int slot = slotIndex(subId);
+        return slot == SubscriptionManager.INVALID_SIM_SLOT_INDEX ? Integer.MAX_VALUE / 2 + subId
+                : slot;
+    }
+
+    private static boolean isSameSurface(View first, View second) {
+        return first.getRootView() == second.getRootView();
+    }
+
+    private boolean attachDualRow(int primarySubId, ViewGroup primaryRoot, int secondarySubId,
+            ViewGroup secondaryRoot) {
+        View primaryView = findNamedView(primaryRoot, "mobile_signal");
+        View secondaryView = findNamedView(secondaryRoot, "mobile_signal");
+        if (!(primaryView instanceof ImageView) || !(secondaryView instanceof ImageView)) {
+            reportUnsupported("未找到 mobile_signal 图标视图");
+            return false;
+        }
+        ImageView primarySignal = (ImageView) primaryView;
+        ImageView secondarySignal = (ImageView) secondaryView;
+        DualRowBinding existing;
+        synchronized (dualRows) {
+            existing = dualRows.get(primarySignal);
+        }
+        if (existing != null) {
+            if (existing.secondarySignal == secondarySignal) {
+                syncDualRow(existing);
+                return true;
+            }
+            restoreDualRow(existing);
+        }
+
+        DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, secondaryRoot,
+                primarySignal, secondarySignal, new DualSignalDrawable(primarySignal),
+                primarySignal.getDrawable());
+        synchronized (dualRows) {
+            dualRows.put(primarySignal, binding);
+        }
+        synchronized (sourceSubscriptions) {
+            sourceSubscriptions.put(primarySignal, primarySubId);
+            sourceSubscriptions.put(secondarySignal, secondarySubId);
+        }
+        refreshInitialSignalLevel(primarySignal, primarySubId);
+        refreshInitialSignalLevel(secondarySignal, secondarySubId);
+        primarySignal.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (!primarySignal.isAttachedToWindow() || !dualRowEnabled()) {
+                    ViewTreeObserver observer = primarySignal.getViewTreeObserver();
+                    if (observer.isAlive()) {
+                        observer.removeOnPreDrawListener(this);
+                    }
+                    restoreDualRow(binding);
+                    return true;
+                }
+                syncDualRow(binding);
+                return true;
+            }
+        });
+        syncDualRow(binding);
+        return true;
+    }
+
+    private void syncDualRow(DualRowBinding binding) {
+        if (!dualRowEnabled()) {
+            restoreDualRow(binding);
+            return;
+        }
+        binding.secondaryRoot.setVisibility(View.GONE);
+        binding.drawable.update(signalLevel(binding.primarySubId, binding.primarySignal),
+                signalLevel(binding.secondarySubId, binding.secondarySignal),
+                resolveTint(binding.primarySignal));
+        applyingCombinedDrawable.set(Boolean.TRUE);
+        try {
+            binding.primarySignal.setImageDrawable(binding.drawable);
+            binding.primarySignal.setVisibility(View.VISIBLE);
+        } finally {
+            applyingCombinedDrawable.remove();
+        }
+    }
+
+    private int signalLevel(int subId, ImageView source) {
+        Integer level = signalLevels.get(subId);
+        if (level != null) {
+            return level;
+        }
+        Drawable drawable = source.getDrawable();
+        return drawable == null ? 0 : normalizeSignalLevel(drawable.getLevel());
+    }
+
+    private void refreshInitialSignalLevel(ImageView source, int subId) {
+        Integer resourceId = getIntField(source, "mResource");
+        Integer resourceLevel = resourceId == null ? null : levelFromResource(source, resourceId);
+        if (resourceLevel != null) {
+            signalLevels.put(subId, resourceLevel);
+            return;
+        }
+        Drawable drawable = source.getDrawable();
+        if (drawable != null) {
+            signalLevels.put(subId, normalizeSignalLevel(drawable.getLevel()));
+        }
+    }
+
+    private void restoreAllDualRows() {
+        List<DualRowBinding> bindings;
+        synchronized (dualRows) {
+            bindings = new ArrayList<>(dualRows.values());
+        }
+        for (DualRowBinding binding : bindings) {
+            restoreDualRow(binding);
+        }
+    }
+
+    private void restoreDualRow(DualRowBinding binding) {
+        synchronized (dualRows) {
+            dualRows.remove(binding.primarySignal);
+        }
+        synchronized (sourceSubscriptions) {
+            sourceSubscriptions.remove(binding.primarySignal);
+            sourceSubscriptions.remove(binding.secondarySignal);
+        }
+        binding.secondaryRoot.setVisibility(View.VISIBLE);
+        if (binding.primaryStockDrawable != null) {
+            applyingCombinedDrawable.set(Boolean.TRUE);
+            try {
+                binding.primarySignal.setImageDrawable(binding.primaryStockDrawable);
+            } finally {
+                applyingCombinedDrawable.remove();
             }
         }
     }
@@ -536,94 +541,34 @@ final class MobileSignalController {
         return result;
     }
 
-    private boolean attachDualRow(int primarySubId, ViewGroup primaryRoot, int secondarySubId,
-            ViewGroup secondaryRoot) {
-        View primaryContainer = findNamedView(primaryRoot, "mobile_signal_container");
-        View primarySignal = findNamedView(primaryRoot, "mobile_signal");
-        View secondarySignal = findNamedView(secondaryRoot, "mobile_signal");
-        if (!(primaryContainer instanceof ViewGroup) || !(primarySignal instanceof ImageView)
-                || !(secondarySignal instanceof ImageView)) {
-            reportUnsupported("未找到 mobile_signal_container 或 mobile_signal 视图");
-            return false;
-        }
-        ViewGroup container = (ViewGroup) primaryContainer;
-        View existing = container.findViewWithTag(DUAL_ROW_TAG);
-        if (existing != null) {
-            DualRowBinding binding = dualRows.get(existing);
-            if (binding != null) {
-                syncDualRow(binding);
-                return true;
-            }
-            return false;
-        }
+    private boolean dualRowEnabled() {
+        return RemotePreferenceReader.isEnabled(module,
+                PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED);
+    }
 
-        ImageView firstSource = (ImageView) primarySignal;
-        ImageView secondSource = (ImageView) secondarySignal;
-        ImageView combinedSignal = new ImageView(container.getContext());
-        combinedSignal.setTag(DUAL_ROW_TAG);
-        combinedSignal.setAdjustViewBounds(false);
-        combinedSignal.setScaleType(ImageView.ScaleType.FIT_XY);
-        combinedSignal.setContentDescription(firstSource.getContentDescription());
-        combinedSignal.setLayoutParams(copyLayoutParams(firstSource.getLayoutParams()));
-        DualSignalDrawable drawable = new DualSignalDrawable(firstSource);
-        combinedSignal.setImageDrawable(drawable);
+    private boolean isSingleSim() {
+        Set<Integer> subIds = ConcurrentHashMap.newKeySet();
+        for (RootBinding binding : rootSnapshot()) {
+            subIds.add(binding.subId);
+        }
+        if (subIds.size() > 1) {
+            return false;
+        }
         try {
-            int index = Math.min(container.getChildCount(), container.indexOfChild(firstSource) + 1);
-            container.addView(combinedSignal, index);
-        } catch (Throwable throwable) {
-            reportUnsupported("无法插入双排信号容器");
-            return false;
+            SubscriptionManager manager = systemUiContext == null ? null
+                    : systemUiContext.getSystemService(SubscriptionManager.class);
+            return manager == null || manager.getActiveSubscriptionInfoCount() <= 1;
+        } catch (Throwable ignored) {
+            return true;
         }
-
-        DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, firstSource,
-                secondSource, combinedSignal, drawable);
-        dualRows.put(combinedSignal, binding);
-        combinedSignal.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                if (!combinedSignal.isAttachedToWindow() || !dualRowEnabled()) {
-                    if (combinedSignal.getViewTreeObserver().isAlive()) {
-                        combinedSignal.getViewTreeObserver().removeOnPreDrawListener(this);
-                    }
-                    dualRows.remove(combinedSignal);
-                    firstSource.setVisibility(View.VISIBLE);
-                    if (combinedSignal.getParent() instanceof ViewGroup) {
-                        ((ViewGroup) combinedSignal.getParent()).removeView(combinedSignal);
-                    }
-                    return true;
-                }
-                syncDualRow(binding);
-                return true;
-            }
-        });
-        syncDualRow(binding);
-        return true;
     }
 
-    private void syncDualRow(DualRowBinding binding) {
-        binding.firstSource.setVisibility(View.INVISIBLE);
-        int upperLevel = signalLevel(binding.primarySubId, binding.firstSource);
-        int lowerLevel = signalLevel(binding.secondarySubId, binding.secondSource);
-        binding.drawable.update(upperLevel, lowerLevel, resolveTint(binding.firstSource));
-        binding.combinedSignal.setAlpha(binding.firstSource.getAlpha());
-        binding.combinedSignal.setVisibility(View.VISIBLE);
-    }
-
-    private int signalLevel(int subId, ImageView source) {
-        Integer level = signalLevels.get(subId);
-        if (level != null) {
-            return level;
+    private static int slotIndex(int subId) {
+        try {
+            return SubscriptionManager.getSlotIndex(subId);
+        } catch (Throwable ignored) {
+            return SubscriptionManager.INVALID_SIM_SLOT_INDEX;
         }
-        Drawable drawable = source.getDrawable();
-        return drawable == null ? 0 : normalizeSignalLevel(drawable.getLevel());
-    }
-
-    private static int resolveTint(ImageView source) {
-        ColorStateList tint = source.getImageTintList();
-        if (tint == null) {
-            return Color.WHITE;
-        }
-        return tint.getColorForState(source.getDrawableState(), tint.getDefaultColor());
     }
 
     private static View findNamedView(View root, String name) {
@@ -631,25 +576,10 @@ final class MobileSignalController {
         return id == 0 ? null : root.findViewById(id);
     }
 
-    private static ViewGroup.LayoutParams copyLayoutParams(ViewGroup.LayoutParams original) {
-        if (original == null) {
-            return new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-        }
-        for (Constructor<?> constructor : original.getClass().getConstructors()) {
-            Class<?>[] parameters = constructor.getParameterTypes();
-            if (parameters.length == 1 && parameters[0].isAssignableFrom(original.getClass())) {
-                try {
-                    Object copy = constructor.newInstance(original);
-                    if (copy instanceof ViewGroup.LayoutParams) {
-                        return (ViewGroup.LayoutParams) copy;
-                    }
-                } catch (Throwable ignored) {
-                    // 继续使用下一个兼容构造器。
-                }
-            }
-        }
-        return new ViewGroup.LayoutParams(original);
+    private static int resolveTint(ImageView source) {
+        ColorStateList tint = source.getImageTintList();
+        return tint == null ? Color.WHITE
+                : tint.getColorForState(source.getDrawableState(), tint.getDefaultColor());
     }
 
     private void reportObserved(String featureKey, String detail) {
@@ -688,16 +618,6 @@ final class MobileSignalController {
         return value instanceof Boolean ? (Boolean) value : null;
     }
 
-    private static int normalizeSignalLevel(int level) {
-        if (level <= 0) {
-            return 0;
-        }
-        if (level >= 4) {
-            return 4;
-        }
-        return level;
-    }
-
     private static Field findField(Object target, String name) {
         if (target == null) {
             return null;
@@ -726,88 +646,8 @@ final class MobileSignalController {
         }
     }
 
-    private static Object getFlowValue(Object flow) {
-        if (flow == null) {
-            return null;
-        }
-        try {
-            Method method = flow.getClass().getMethod("getValue");
-            return method.invoke(flow);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static Method findStaticMethod(Class<?> owner, String name, int parameterCount) {
-        for (Method method : owner.getDeclaredMethods()) {
-            if (name.equals(method.getName()) && method.getParameterCount() == parameterCount
-                    && Modifier.isStatic(method.getModifiers())) {
-                return method;
-            }
-        }
-        return null;
-    }
-
-    private static Method findMethod(Class<?> owner, String name, int parameterCount) {
-        Class<?> current = owner;
-        while (current != null && current != Object.class) {
-            for (Method method : current.getDeclaredMethods()) {
-                if (name.equals(method.getName()) && method.getParameterCount() == parameterCount) {
-                    return method;
-                }
-            }
-            current = current.getSuperclass();
-        }
-        return null;
-    }
-
-    private static Constructor<?> findCompatibleConstructor(Class<?> owner, Object argument) {
-        for (Constructor<?> constructor : owner.getDeclaredConstructors()) {
-            Class<?>[] parameters = constructor.getParameterTypes();
-            if (parameters.length == 1 && parameters[0].isAssignableFrom(argument.getClass())) {
-                return constructor;
-            }
-        }
-        return null;
-    }
-
-    private static Object createPair(ClassLoader loader, boolean value) {
-        try {
-            Class<?> pair = Class.forName("kotlin.Pair", false, loader);
-            return pair.getConstructor(Object.class, Object.class).newInstance(value, value);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static final class FlowState {
-        final Object mutableFlow;
-        final Object readonlyFlow;
-        final Method setValue;
-        final boolean usesPair;
-        final ClassLoader classLoader;
-
-        FlowState(Object mutableFlow, Object readonlyFlow, Method setValue, boolean usesPair,
-                ClassLoader classLoader) {
-            this.mutableFlow = mutableFlow;
-            this.readonlyFlow = readonlyFlow;
-            this.setValue = setValue;
-            this.usesPair = usesPair;
-            this.classLoader = classLoader;
-        }
-
-        boolean setVisible(boolean visible) {
-            try {
-                Object value = usesPair ? createPair(classLoader, visible) : visible;
-                if (value == null) {
-                    return false;
-                }
-                setValue.invoke(mutableFlow, value);
-                return true;
-            } catch (Throwable ignored) {
-                return false;
-            }
-        }
+    private static int normalizeSignalLevel(int level) {
+        return level <= 0 ? 0 : Math.min(4, level);
     }
 
     private static final class RootBinding {
@@ -820,10 +660,29 @@ final class MobileSignalController {
         }
     }
 
-    /**
-     * 一个图标区域内绘制两张卡的信号。它不复用两个完整的 SystemUI ImageView，因此不会把
-     * 状态栏撑成两套移动网络布局；上行固定为 SIM 1，下行固定为 SIM 2。
-     */
+    private static final class DualRowBinding {
+        final int primarySubId;
+        final int secondarySubId;
+        final ViewGroup secondaryRoot;
+        final ImageView primarySignal;
+        final ImageView secondarySignal;
+        final DualSignalDrawable drawable;
+        Drawable primaryStockDrawable;
+
+        DualRowBinding(int primarySubId, int secondarySubId, ViewGroup secondaryRoot,
+                ImageView primarySignal, ImageView secondarySignal,
+                DualSignalDrawable drawable, Drawable primaryStockDrawable) {
+            this.primarySubId = primarySubId;
+            this.secondarySubId = secondarySubId;
+            this.secondaryRoot = secondaryRoot;
+            this.primarySignal = primarySignal;
+            this.secondarySignal = secondarySignal;
+            this.drawable = drawable;
+            this.primaryStockDrawable = primaryStockDrawable;
+        }
+    }
+
+    /** 主卡使用阶梯柱，副卡使用短点，尺寸固定在一个原生信号图标区域内。 */
     private static final class DualSignalDrawable extends Drawable {
         private static final int BAR_COUNT = 4;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -837,14 +696,14 @@ final class MobileSignalController {
 
         DualSignalDrawable(ImageView source) {
             Drawable sourceDrawable = source.getDrawable();
-            int fallbackSize = Math.max(1, Math.round(18 * source.getResources()
+            int fallback = Math.max(1, Math.round(18 * source.getResources()
                     .getDisplayMetrics().density));
-            int sourceWidth = sourceDrawable == null ? -1 : sourceDrawable.getIntrinsicWidth();
-            int sourceHeight = sourceDrawable == null ? -1 : sourceDrawable.getIntrinsicHeight();
-            intrinsicWidth = sourceWidth > 0 ? sourceWidth
-                    : (source.getMeasuredWidth() > 0 ? source.getMeasuredWidth() : fallbackSize);
-            intrinsicHeight = sourceHeight > 0 ? sourceHeight
-                    : (source.getMeasuredHeight() > 0 ? source.getMeasuredHeight() : fallbackSize);
+            intrinsicWidth = sourceDrawable != null && sourceDrawable.getIntrinsicWidth() > 0
+                    ? sourceDrawable.getIntrinsicWidth()
+                    : (source.getMeasuredWidth() > 0 ? source.getMeasuredWidth() : fallback);
+            intrinsicHeight = sourceDrawable != null && sourceDrawable.getIntrinsicHeight() > 0
+                    ? sourceDrawable.getIntrinsicHeight()
+                    : (source.getMeasuredHeight() > 0 ? source.getMeasuredHeight() : fallback);
         }
 
         void update(int upper, int lower, int color) {
@@ -870,10 +729,8 @@ final class MobileSignalController {
             for (int index = 0; index < BAR_COUNT; index++) {
                 float left = bounds.left + (6f + index * 15f) * scaleX;
                 float right = left + 8f * scaleX;
-                // HyperCeiler 默认样式：第一张卡使用由低到高的阶梯信号柱。
                 drawSegment(canvas, left, bounds.top + (23f - index * 4f) * scaleY, right,
                         bounds.top + 33f * scaleY, index < upperLevel, scaleX, scaleY);
-                // 第二张卡使用与第一张卡对齐的一排短点，组成一个真正的双排信号图标。
                 drawSegment(canvas, left, bounds.top + 37f * scaleY, right,
                         bounds.top + 45f * scaleY, index < lowerLevel, scaleX, scaleY);
             }
@@ -882,60 +739,17 @@ final class MobileSignalController {
         private void drawSegment(Canvas canvas, float left, float top, float right, float bottom,
                 boolean active, float scaleX, float scaleY) {
             paint.setColor(Color.rgb(Color.red(tint), Color.green(tint), Color.blue(tint)));
-            float styleAlpha = active ? 0.90f : 0.36f;
-            paint.setAlpha(Math.round(alpha * styleAlpha * (Color.alpha(tint) / 255f)));
+            paint.setAlpha(Math.round(alpha * (active ? 0.90f : 0.36f)
+                    * (Color.alpha(tint) / 255f)));
             paint.setColorFilter(colorFilter);
             float radius = Math.max(0.5f, Math.min(3f * scaleX, 3f * scaleY));
             canvas.drawRoundRect(new RectF(left, top, right, bottom), radius, radius, paint);
         }
 
-        @Override
-        public void setAlpha(int alpha) {
-            if (this.alpha == alpha) {
-                return;
-            }
-            this.alpha = alpha;
-            invalidateSelf();
-        }
-
-        @Override
-        public void setColorFilter(ColorFilter colorFilter) {
-            this.colorFilter = colorFilter;
-            invalidateSelf();
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
-        }
-
-        @Override
-        public int getIntrinsicWidth() {
-            return intrinsicWidth;
-        }
-
-        @Override
-        public int getIntrinsicHeight() {
-            return intrinsicHeight;
-        }
-    }
-
-    private static final class DualRowBinding {
-        final int primarySubId;
-        final int secondarySubId;
-        final ImageView firstSource;
-        final ImageView secondSource;
-        final ImageView combinedSignal;
-        final DualSignalDrawable drawable;
-
-        DualRowBinding(int primarySubId, int secondarySubId, ImageView firstSource,
-                ImageView secondSource, ImageView combinedSignal, DualSignalDrawable drawable) {
-            this.primarySubId = primarySubId;
-            this.secondarySubId = secondarySubId;
-            this.firstSource = firstSource;
-            this.secondSource = secondSource;
-            this.combinedSignal = combinedSignal;
-            this.drawable = drawable;
-        }
+        @Override public void setAlpha(int value) { alpha = value; invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter filter) { colorFilter = filter; invalidateSelf(); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public int getIntrinsicWidth() { return intrinsicWidth; }
+        @Override public int getIntrinsicHeight() { return intrinsicHeight; }
     }
 }
