@@ -86,7 +86,7 @@
     <string name="statusbar_mobile_type_category">移动网络类型</string>
     <string name="statusbar_mobile_signal_mode_title">移动信号显示逻辑</string>
     <string name="statusbar_mobile_dual_row_title">双排移动网络图标</string>
-    <string name="statusbar_mobile_dual_row_summary">双卡时将两个信号图标叠为双排；仅可与“默认”信号显示逻辑同时使用。配置同步后重启一次 SystemUI 或设备。</string>
+    <string name="statusbar_mobile_dual_row_summary">双卡时在一个移动网络图标位置内上下显示两张 SIM 卡信号；上方为 SIM 1，下方为 SIM 2。“非 Wi-Fi 时显示”时，连接 Wi-Fi 会隐藏整个双排图标。配置同步后重启一次 SystemUI 或设备。</string>
     <string name="statusbar_mobile_custom_type_title">自定义网络类型文本</string>
     <string name="statusbar_mobile_custom_type_text_title">网络类型文本</string>
 

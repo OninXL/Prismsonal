@@ -224,6 +224,13 @@ public final class PreferenceStore {
             editor.remove("systemui_statusbar_hide_wifi_activity");
             changed = true;
         }
+        Object mobileSignalMode = preferences.getAll().get(KEY_STATUS_BAR_MOBILE_SIGNAL_MODE);
+        if (mobileSignalMode != null && !(mobileSignalMode instanceof String
+                && ("0".equals(mobileSignalMode) || "1".equals(mobileSignalMode)))) {
+            // 0.4.0 移除了“仅在连接时显示”和“仅显示上网卡”，升级后回退为默认策略。
+            editor.putString(KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0");
+            changed = true;
+        }
         for (String key : REMOVED_FEATURE_KEYS) {
             if (preferences.contains(key)) {
                 editor.remove(key);

@@ -6,18 +6,23 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.provider.Settings;
 import android.telephony.SubscriptionManager;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 
 import com.oninxl.prismsonal.ModuleEntry;
 import com.oninxl.prismsonal.util.PreferenceStore;
@@ -51,6 +56,9 @@ final class MobileSignalController {
     private static final String[] MODERN_MOBILE_VIEW_CLASSES = {
             "com.android.systemui.statusbar.pipeline.mobile.ui.view.ModernStatusBarMobileView"
     };
+    private static final String[] MOBILE_SIGNAL_CONTROLLER_CLASSES = {
+            "com.android.systemui.statusbar.connectivity.MobileSignalController"
+    };
     private static final String BINDER_METHOD = "bind";
     private static final String DUAL_ROW_TAG = "prismsonal.mobile.dual-row";
     private static final String DEFAULT_DATA_CHANGED =
@@ -63,6 +71,7 @@ final class MobileSignalController {
     private final Set<Object> replacedViewModels = Collections.newSetFromMap(
             new ConcurrentHashMap<>());
     private final Map<Integer, FlowState> visibilityFlows = new ConcurrentHashMap<>();
+    private final Map<Integer, Integer> signalLevels = new ConcurrentHashMap<>();
     private final List<RootBinding> boundRoots = Collections.synchronizedList(new ArrayList<>());
     private final Map<View, DualRowBinding> dualRows = Collections.synchronizedMap(
             new IdentityHashMap<>());
@@ -105,6 +114,26 @@ final class MobileSignalController {
         }
         if (dualRowEnabled()) {
             installModernMobileViewHook(classLoader);
+            installSignalLevelHook(classLoader);
+        }
+    }
+
+    private void installSignalLevelHook(ClassLoader classLoader) {
+        List<Method> targets = SystemUiHooks.findDeclaredMethods(classLoader,
+                MOBILE_SIGNAL_CONTROLLER_CLASSES, "notifyListeners",
+                method -> method.getParameterCount() == 0);
+        if (targets.isEmpty()) {
+            reportUnsupported("未找到 MobileSignalController.notifyListeners");
+            return;
+        }
+        for (Method target : targets) {
+            String hookId = "systemui.statusbar.mobile-signal.level."
+                    + target.getDeclaringClass().getName();
+            hooks.interceptOnce(hookId, target, chain -> {
+                Object result = chain.proceed();
+                updateSignalLevel(chain.getThisObject());
+                return result;
+            });
         }
     }
 
@@ -169,6 +198,33 @@ final class MobileSignalController {
         }
         refreshVisibility(subId, state);
         registerCallbacks(systemUiContext);
+    }
+
+    private void updateSignalLevel(Object controller) {
+        if (!dualRowEnabled()) {
+            return;
+        }
+        try {
+            Object subscription = getFieldValue(controller, "mSubscriptionInfo");
+            Integer subId = invokeIntMethod(subscription, "getSubscriptionId");
+            Object state = getFieldValue(controller, "mCurrentState");
+            if (subId == null || state == null) {
+                return;
+            }
+            boolean connected = Boolean.TRUE.equals(getBooleanField(state, "connected"));
+            Integer level = null;
+            Object strength = getFieldValue(state, "signalStrength");
+            if (strength != null) {
+                level = invokeIntMethod(strength, "getMiuiLevel");
+            }
+            if (level == null) {
+                level = getIntField(state, "level");
+            }
+            signalLevels.put(subId, connected && level != null ? normalizeSignalLevel(level) : 0);
+            refreshDualRowsAsync();
+        } catch (Throwable ignored) {
+            // 仅影响自绘双排的等级更新；失败时继续使用现有图标的 drawable level 作为后备值。
+        }
     }
 
     private int resolveSubId(Object viewModel, Object[] arguments) {
@@ -325,22 +381,15 @@ final class MobileSignalController {
 
     private boolean shouldShowSignal(int subId) {
         int mode = signalMode();
-        if (mode == 0 && !dualRowEnabled()) {
-            return true;
-        }
         if (isAirplaneMode()) {
             return false;
         }
-        switch (mode) {
-            case 1:
-                return !isWifiConnected();
-            case 2:
-                return subId == defaultDataSubId() && isMobileDataConnected();
-            case 3:
-                return subId == defaultDataSubId();
-            default:
-                return isSingleSim() || slotIndex(subId) == 0;
+        boolean visible = mode != 1 || !isWifiConnected();
+        if (!visible) {
+            return false;
         }
+        // 双排只保留 slot 0 的系统根视图；另一张 SIM 的实时强度由单一组合图标渲染。
+        return !dualRowEnabled() || isSingleSim() || slotIndex(subId) == 0;
     }
 
     private int signalMode() {
@@ -348,14 +397,14 @@ final class MobileSignalController {
                 PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0");
         try {
             int mode = Integer.parseInt(value);
-            return mode >= 0 && mode <= 3 ? mode : 0;
+            return mode == 1 ? 1 : 0;
         } catch (NumberFormatException ignored) {
             return 0;
         }
     }
 
     private boolean dualRowEnabled() {
-        return signalMode() == 0 && RemotePreferenceReader.isEnabled(module,
+        return RemotePreferenceReader.isEnabled(module,
                 PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED);
     }
 
@@ -374,12 +423,6 @@ final class MobileSignalController {
         return capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
     }
 
-    private boolean isMobileDataConnected() {
-        NetworkCapabilities capabilities = activeNetworkCapabilities();
-        return capabilities != null && capabilities.hasTransport(
-                NetworkCapabilities.TRANSPORT_CELLULAR);
-    }
-
     @SuppressLint("MissingPermission")
     private NetworkCapabilities activeNetworkCapabilities() {
         Context context = systemUiContext;
@@ -392,14 +435,6 @@ final class MobileSignalController {
             return network == null || manager == null ? null : manager.getNetworkCapabilities(network);
         } catch (Throwable ignored) {
             return null;
-        }
-    }
-
-    private int defaultDataSubId() {
-        try {
-            return SubscriptionManager.getDefaultDataSubscriptionId();
-        } catch (Throwable ignored) {
-            return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
         }
     }
 
@@ -477,7 +512,7 @@ final class MobileSignalController {
                 }
                 ViewGroup secondaryRoot = secondary.root.get();
                 if (secondaryRoot != null && primaryRoot.getParent() == secondaryRoot.getParent()
-                        && attachDualRow(primaryRoot, secondaryRoot)) {
+                        && attachDualRow(primary.subId, primaryRoot, secondary.subId, secondaryRoot)) {
                     reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
                             "双排移动网络图标已渲染");
                     break;
@@ -501,7 +536,8 @@ final class MobileSignalController {
         return result;
     }
 
-    private boolean attachDualRow(ViewGroup primaryRoot, ViewGroup secondaryRoot) {
+    private boolean attachDualRow(int primarySubId, ViewGroup primaryRoot, int secondarySubId,
+            ViewGroup secondaryRoot) {
         View primaryContainer = findNamedView(primaryRoot, "mobile_signal_container");
         View primarySignal = findNamedView(primaryRoot, "mobile_signal");
         View secondarySignal = findNamedView(secondaryRoot, "mobile_signal");
@@ -513,117 +549,81 @@ final class MobileSignalController {
         ViewGroup container = (ViewGroup) primaryContainer;
         View existing = container.findViewWithTag(DUAL_ROW_TAG);
         if (existing != null) {
-            return dualRows.containsKey(existing);
+            DualRowBinding binding = dualRows.get(existing);
+            if (binding != null) {
+                syncDualRow(binding);
+                return true;
+            }
+            return false;
         }
 
         ImageView firstSource = (ImageView) primarySignal;
         ImageView secondSource = (ImageView) secondarySignal;
-        LinearLayout dualContainer = new LinearLayout(container.getContext());
-        dualContainer.setTag(DUAL_ROW_TAG);
-        dualContainer.setOrientation(LinearLayout.VERTICAL);
-        dualContainer.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        dualContainer.setClipChildren(false);
-        dualContainer.setClipToPadding(false);
-        dualContainer.setLayoutParams(copyLayoutParams(firstSource.getLayoutParams()));
-
-        ImageView firstCopy = createSignalCopy(container.getContext(), firstSource);
-        ImageView secondCopy = createSignalCopy(container.getContext(), secondSource);
-        dualContainer.addView(firstCopy);
-        dualContainer.addView(secondCopy);
+        ImageView combinedSignal = new ImageView(container.getContext());
+        combinedSignal.setTag(DUAL_ROW_TAG);
+        combinedSignal.setAdjustViewBounds(false);
+        combinedSignal.setScaleType(ImageView.ScaleType.FIT_XY);
+        combinedSignal.setContentDescription(firstSource.getContentDescription());
+        combinedSignal.setLayoutParams(copyLayoutParams(firstSource.getLayoutParams()));
+        DualSignalDrawable drawable = new DualSignalDrawable(firstSource);
+        combinedSignal.setImageDrawable(drawable);
         try {
             int index = Math.min(container.getChildCount(), container.indexOfChild(firstSource) + 1);
-            container.addView(dualContainer, index);
+            container.addView(combinedSignal, index);
         } catch (Throwable throwable) {
             reportUnsupported("无法插入双排信号容器");
             return false;
         }
 
-        DualRowBinding binding = new DualRowBinding(firstSource, secondSource, firstCopy, secondCopy);
-        dualRows.put(dualContainer, binding);
-        dualContainer.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+        DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, firstSource,
+                secondSource, combinedSignal, drawable);
+        dualRows.put(combinedSignal, binding);
+        combinedSignal.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
-                if (!dualContainer.isAttachedToWindow() || !dualRowEnabled()) {
-                    if (dualContainer.getViewTreeObserver().isAlive()) {
-                        dualContainer.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (!combinedSignal.isAttachedToWindow() || !dualRowEnabled()) {
+                    if (combinedSignal.getViewTreeObserver().isAlive()) {
+                        combinedSignal.getViewTreeObserver().removeOnPreDrawListener(this);
                     }
-                    dualRows.remove(dualContainer);
+                    dualRows.remove(combinedSignal);
+                    firstSource.setVisibility(View.VISIBLE);
+                    if (combinedSignal.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) combinedSignal.getParent()).removeView(combinedSignal);
+                    }
                     return true;
                 }
-                syncDualRow(binding, dualContainer);
+                syncDualRow(binding);
                 return true;
             }
         });
-        syncDualRow(binding, dualContainer);
+        syncDualRow(binding);
         return true;
     }
 
-    private void syncDualRow(DualRowBinding binding, LinearLayout container) {
+    private void syncDualRow(DualRowBinding binding) {
         binding.firstSource.setVisibility(View.INVISIBLE);
-        syncSignalImage(binding.firstSource, binding.firstCopy, true, binding);
-        syncSignalImage(binding.secondSource, binding.secondCopy, false, binding);
-        int sourceHeight = Math.max(binding.firstSource.getHeight(), binding.secondSource.getHeight());
-        int rowHeight = sourceHeight > 0 ? Math.max(1, sourceHeight / 2)
-                : Math.max(1, Math.round(10 * container.getResources().getDisplayMetrics().density));
-        ensureRowHeight(binding.firstCopy, rowHeight);
-        ensureRowHeight(binding.secondCopy, rowHeight);
+        int upperLevel = signalLevel(binding.primarySubId, binding.firstSource);
+        int lowerLevel = signalLevel(binding.secondarySubId, binding.secondSource);
+        binding.drawable.update(upperLevel, lowerLevel, resolveTint(binding.firstSource));
+        binding.combinedSignal.setAlpha(binding.firstSource.getAlpha());
+        binding.combinedSignal.setVisibility(View.VISIBLE);
     }
 
-    private void syncSignalImage(ImageView source, ImageView target, boolean first,
-            DualRowBinding binding) {
-        Drawable sourceDrawable = source.getDrawable();
-        Drawable lastDrawable = first ? binding.firstDrawable : binding.secondDrawable;
-        if (sourceDrawable != lastDrawable) {
-            target.setImageDrawable(copyDrawable(sourceDrawable, target));
-            if (first) {
-                binding.firstDrawable = sourceDrawable;
-            } else {
-                binding.secondDrawable = sourceDrawable;
-            }
+    private int signalLevel(int subId, ImageView source) {
+        Integer level = signalLevels.get(subId);
+        if (level != null) {
+            return level;
         }
+        Drawable drawable = source.getDrawable();
+        return drawable == null ? 0 : normalizeSignalLevel(drawable.getLevel());
+    }
+
+    private static int resolveTint(ImageView source) {
         ColorStateList tint = source.getImageTintList();
-        target.setImageTintList(tint);
-        target.setImageLevel(sourceDrawable == null ? 0 : sourceDrawable.getLevel());
-        target.setImageAlpha(source.getImageAlpha());
-        target.setVisibility(sourceDrawable == null ? View.INVISIBLE : View.VISIBLE);
-    }
-
-    private static Drawable copyDrawable(Drawable source, ImageView target) {
-        if (source == null) {
-            return null;
+        if (tint == null) {
+            return Color.WHITE;
         }
-        Drawable.ConstantState state = source.getConstantState();
-        if (state == null) {
-            return source;
-        }
-        try {
-            return state.newDrawable(target.getResources()).mutate();
-        } catch (Throwable ignored) {
-            return source;
-        }
-    }
-
-    private static void ensureRowHeight(ImageView imageView, int height) {
-        ViewGroup.LayoutParams params = imageView.getLayoutParams();
-        if (params == null || params.height == height) {
-            return;
-        }
-        params.height = height;
-        imageView.setLayoutParams(params);
-    }
-
-    private static ImageView createSignalCopy(Context context, ImageView source) {
-        ImageView copy = new ImageView(context);
-        copy.setAdjustViewBounds(true);
-        copy.setScaleType(source.getScaleType());
-        copy.setContentDescription(source.getContentDescription());
-        copy.setImageTintList(source.getImageTintList());
-        copy.setImageDrawable(copyDrawable(source.getDrawable(), copy));
-        Drawable sourceDrawable = source.getDrawable();
-        copy.setImageLevel(sourceDrawable == null ? 0 : sourceDrawable.getLevel());
-        copy.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        return copy;
+        return tint.getColorForState(source.getDrawableState(), tint.getDefaultColor());
     }
 
     private static View findNamedView(View root, String name) {
@@ -681,6 +681,21 @@ final class MobileSignalController {
     private static Integer getIntField(Object target, String name) {
         Object value = getFieldValue(target, name);
         return value instanceof Integer ? (Integer) value : null;
+    }
+
+    private static Boolean getBooleanField(Object target, String name) {
+        Object value = getFieldValue(target, name);
+        return value instanceof Boolean ? (Boolean) value : null;
+    }
+
+    private static int normalizeSignalLevel(int level) {
+        if (level <= 0) {
+            return 0;
+        }
+        if (level >= 4) {
+            return 4;
+        }
+        return level;
     }
 
     private static Field findField(Object target, String name) {
@@ -805,20 +820,128 @@ final class MobileSignalController {
         }
     }
 
+    /**
+     * 一个图标区域内绘制两张卡的信号。它不复用两个完整的 SystemUI ImageView，因此不会把
+     * 状态栏撑成两套移动网络布局；上行固定为 SIM 1，下行固定为 SIM 2。
+     */
+    private static final class DualSignalDrawable extends Drawable {
+        private static final int BAR_COUNT = 4;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int intrinsicWidth;
+        private final int intrinsicHeight;
+        private int upperLevel;
+        private int lowerLevel;
+        private int tint = Color.WHITE;
+        private int alpha = 255;
+        private ColorFilter colorFilter;
+
+        DualSignalDrawable(ImageView source) {
+            Drawable sourceDrawable = source.getDrawable();
+            int fallbackSize = Math.max(1, Math.round(18 * source.getResources()
+                    .getDisplayMetrics().density));
+            int sourceWidth = sourceDrawable == null ? -1 : sourceDrawable.getIntrinsicWidth();
+            int sourceHeight = sourceDrawable == null ? -1 : sourceDrawable.getIntrinsicHeight();
+            intrinsicWidth = sourceWidth > 0 ? sourceWidth
+                    : (source.getMeasuredWidth() > 0 ? source.getMeasuredWidth() : fallbackSize);
+            intrinsicHeight = sourceHeight > 0 ? sourceHeight
+                    : (source.getMeasuredHeight() > 0 ? source.getMeasuredHeight() : fallbackSize);
+        }
+
+        void update(int upper, int lower, int color) {
+            upper = normalizeSignalLevel(upper);
+            lower = normalizeSignalLevel(lower);
+            if (upperLevel == upper && lowerLevel == lower && tint == color) {
+                return;
+            }
+            upperLevel = upper;
+            lowerLevel = lower;
+            tint = color;
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty()) {
+                return;
+            }
+            float width = bounds.width();
+            float height = bounds.height();
+            float horizontalPadding = Math.max(0.5f, width * 0.06f);
+            float gap = Math.max(0.5f, width * 0.055f);
+            float availableWidth = Math.max(1f, width - horizontalPadding * 2 - gap * 3);
+            float barWidth = availableWidth / BAR_COUNT;
+            float rowGap = Math.max(0.5f, height * 0.08f);
+            float rowHeight = Math.max(1f, (height - rowGap) / 2f);
+            drawRow(canvas, bounds.left + horizontalPadding, bounds.top, barWidth, gap,
+                    rowHeight, upperLevel);
+            drawRow(canvas, bounds.left + horizontalPadding, bounds.top + rowHeight + rowGap,
+                    barWidth, gap, rowHeight, lowerLevel);
+        }
+
+        private void drawRow(Canvas canvas, float left, float top, float barWidth, float gap,
+                float rowHeight, int level) {
+            for (int index = 0; index < BAR_COUNT; index++) {
+                float barHeight = rowHeight * (0.35f + index * 0.20f);
+                float x = left + index * (barWidth + gap);
+                float y = top + rowHeight - barHeight;
+                int strengthAlpha = index < level ? alpha : Math.max(30, alpha / 4);
+                paint.setColor(Color.rgb(Color.red(tint), Color.green(tint), Color.blue(tint)));
+                paint.setAlpha(Math.round(strengthAlpha * (Color.alpha(tint) / 255f)));
+                paint.setColorFilter(colorFilter);
+                float radius = Math.min(barWidth / 2f, Math.max(0.5f, rowHeight * 0.12f));
+                canvas.drawRoundRect(new RectF(x, y, x + barWidth, top + rowHeight), radius,
+                        radius, paint);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            if (this.alpha == alpha) {
+                return;
+            }
+            this.alpha = alpha;
+            invalidateSelf();
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            this.colorFilter = colorFilter;
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return intrinsicWidth;
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return intrinsicHeight;
+        }
+    }
+
     private static final class DualRowBinding {
+        final int primarySubId;
+        final int secondarySubId;
         final ImageView firstSource;
         final ImageView secondSource;
-        final ImageView firstCopy;
-        final ImageView secondCopy;
-        Drawable firstDrawable;
-        Drawable secondDrawable;
+        final ImageView combinedSignal;
+        final DualSignalDrawable drawable;
 
-        DualRowBinding(ImageView firstSource, ImageView secondSource, ImageView firstCopy,
-                ImageView secondCopy) {
+        DualRowBinding(int primarySubId, int secondarySubId, ImageView firstSource,
+                ImageView secondSource, ImageView combinedSignal, DualSignalDrawable drawable) {
+            this.primarySubId = primarySubId;
+            this.secondarySubId = secondarySubId;
             this.firstSource = firstSource;
             this.secondSource = secondSource;
-            this.firstCopy = firstCopy;
-            this.secondCopy = secondCopy;
+            this.combinedSignal = combinedSignal;
+            this.drawable = drawable;
         }
     }
 }

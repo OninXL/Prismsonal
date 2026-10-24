@@ -210,11 +210,7 @@ public final class RuntimeStatusDialog extends DialogFragment {
         String modeDescription(Context context) {
             switch (PreferenceStore.local(context).getString(key, "0")) {
                 case "1":
-                    return "非 Wi-Fi 下始终显示";
-                case "2":
-                    return "仅在连接时显示";
-                case "3":
-                    return "仅显示上网卡";
+                    return "非 Wi-Fi 时显示";
                 default:
                     return "默认";
             }
