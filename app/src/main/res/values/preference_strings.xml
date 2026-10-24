@@ -63,6 +63,7 @@
     <string name="statusbar_bluetooth_battery_only_title">隐藏蓝牙图标并显示蓝牙电量</string>
     <string name="statusbar_bluetooth_battery_only_summary">隐藏系统蓝牙标识；仅在设备已连接且系统提供电量时显示蓝牙电量，断开后由系统自动隐藏。</string>
     <string name="statusbar_swap_wifi_mobile_title">交换 Wi-Fi 与移动网络位置</string>
+    <string name="statusbar_swap_wifi_mobile_default_mode_only">仅在“移动信号显示逻辑”为“默认”时可用</string>
     <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
     <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>
     <string name="statusbar_hide_microphone_title">隐藏麦克风使用提示</string>

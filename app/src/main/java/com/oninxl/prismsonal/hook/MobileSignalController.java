@@ -865,34 +865,28 @@ final class MobileSignalController {
             if (bounds.isEmpty()) {
                 return;
             }
-            float width = bounds.width();
-            float height = bounds.height();
-            float horizontalPadding = Math.max(0.5f, width * 0.06f);
-            float gap = Math.max(0.5f, width * 0.055f);
-            float availableWidth = Math.max(1f, width - horizontalPadding * 2 - gap * 3);
-            float barWidth = availableWidth / BAR_COUNT;
-            float rowGap = Math.max(0.5f, height * 0.08f);
-            float rowHeight = Math.max(1f, (height - rowGap) / 2f);
-            drawRow(canvas, bounds.left + horizontalPadding, bounds.top, barWidth, gap,
-                    rowHeight, upperLevel);
-            drawRow(canvas, bounds.left + horizontalPadding, bounds.top + rowHeight + rowGap,
-                    barWidth, gap, rowHeight, lowerLevel);
+            float scaleX = bounds.width() / 60f;
+            float scaleY = bounds.height() / 56f;
+            for (int index = 0; index < BAR_COUNT; index++) {
+                float left = bounds.left + (6f + index * 15f) * scaleX;
+                float right = left + 8f * scaleX;
+                // HyperCeiler 默认样式：第一张卡使用由低到高的阶梯信号柱。
+                drawSegment(canvas, left, bounds.top + (23f - index * 4f) * scaleY, right,
+                        bounds.top + 33f * scaleY, index < upperLevel, scaleX, scaleY);
+                // 第二张卡使用与第一张卡对齐的一排短点，组成一个真正的双排信号图标。
+                drawSegment(canvas, left, bounds.top + 37f * scaleY, right,
+                        bounds.top + 45f * scaleY, index < lowerLevel, scaleX, scaleY);
+            }
         }
 
-        private void drawRow(Canvas canvas, float left, float top, float barWidth, float gap,
-                float rowHeight, int level) {
-            for (int index = 0; index < BAR_COUNT; index++) {
-                float barHeight = rowHeight * (0.35f + index * 0.20f);
-                float x = left + index * (barWidth + gap);
-                float y = top + rowHeight - barHeight;
-                int strengthAlpha = index < level ? alpha : Math.max(30, alpha / 4);
-                paint.setColor(Color.rgb(Color.red(tint), Color.green(tint), Color.blue(tint)));
-                paint.setAlpha(Math.round(strengthAlpha * (Color.alpha(tint) / 255f)));
-                paint.setColorFilter(colorFilter);
-                float radius = Math.min(barWidth / 2f, Math.max(0.5f, rowHeight * 0.12f));
-                canvas.drawRoundRect(new RectF(x, y, x + barWidth, top + rowHeight), radius,
-                        radius, paint);
-            }
+        private void drawSegment(Canvas canvas, float left, float top, float right, float bottom,
+                boolean active, float scaleX, float scaleY) {
+            paint.setColor(Color.rgb(Color.red(tint), Color.green(tint), Color.blue(tint)));
+            float styleAlpha = active ? 0.90f : 0.36f;
+            paint.setAlpha(Math.round(alpha * styleAlpha * (Color.alpha(tint) / 255f)));
+            paint.setColorFilter(colorFilter);
+            float radius = Math.max(0.5f, Math.min(3f * scaleX, 3f * scaleY));
+            canvas.drawRoundRect(new RectF(left, top, right, bottom), radius, radius, paint);
         }
 
         @Override

@@ -31,9 +31,15 @@ final class StatusBarIconLayoutController {
     }
 
     void install(ClassLoader classLoader) {
-        if (RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE)) {
+        if (RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_SWAP_WIFI_MOBILE)
+                && usesDefaultMobileSignalMode()) {
             installSlotReorder(classLoader);
         }
+    }
+
+    private boolean usesDefaultMobileSignalMode() {
+        return "0".equals(RemotePreferenceReader.getString(module,
+                PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0"));
     }
 
     private void installSlotReorder(ClassLoader classLoader) {
