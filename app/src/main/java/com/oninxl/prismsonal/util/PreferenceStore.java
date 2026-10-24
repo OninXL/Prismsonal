@@ -260,6 +260,14 @@ public final class PreferenceStore {
         local(context).edit().putBoolean(key, enabled).commit();
     }
 
+    /** 列表类功能与开关共用同步写入，避免返回设置页时显示值落后于远程 Hook 配置。 */
+    public static void setStringValue(Context context, String key, String value) {
+        if (!isFeatureKey(key) || value == null) {
+            return;
+        }
+        local(context).edit().putString(key, value).commit();
+    }
+
     public static void resetAllFeatures(Context context) {
         SharedPreferences.Editor editor = local(context).edit();
         for (String key : local(context).getAll().keySet()) {

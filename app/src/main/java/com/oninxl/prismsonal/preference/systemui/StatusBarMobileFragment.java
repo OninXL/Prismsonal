@@ -22,7 +22,17 @@ public final class StatusBarMobileFragment extends XmlPreferenceFragment {
         if (signalMode == null) {
             return;
         }
-        signalMode.setSummaryProvider(preference -> "当前：" + signalMode.getEntry()
+        signalMode.setPersistent(false);
+        String savedMode = PreferenceStore.local(requireContext()).getString(
+                PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0");
+        signalMode.setValue("1".equals(savedMode) ? "1" : "0");
+        signalMode.setSummaryProvider(preference -> "当前：" + ((ListPreference) preference).getEntry()
                 + "；配置同步后重启一次 SystemUI 或设备");
+        signalMode.setOnPreferenceChangeListener((preference, value) -> {
+            String mode = "1".equals(value) ? "1" : "0";
+            PreferenceStore.setStringValue(requireContext(),
+                    PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, mode);
+            return true;
+        });
     }
 }
