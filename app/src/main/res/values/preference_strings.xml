@@ -110,7 +110,6 @@
     <string name="statusbar_battery_info_content_category">内容与采样</string>
     <string name="statusbar_battery_info_content_title">显示内容</string>
     <string name="statusbar_battery_info_hide_unit_title">单位显示</string>
-    <string name="statusbar_battery_info_decimal_title">温度保留一位小数</string>
     <string name="statusbar_battery_info_positive_current_title">电流显示为正数</string>
     <string name="statusbar_battery_info_current_raw_title">使用设备原始电流比例</string>
     <string name="statusbar_single_line_title">单排显示</string>

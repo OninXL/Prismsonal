@@ -9,7 +9,7 @@
         <SeekBarPreference android:key="systemui_statusbar_network_speed_interval" android:title="@string/statusbar_network_speed_interval_title" android:defaultValue="2" android:min="1" android:max="10" app:seekBarIncrement="1" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/statusbar_network_speed_style_category" android:dependency="systemui_statusbar_network_speed_enabled">
-        <SeekBarPreference android:key="systemui_statusbar_network_speed_text_size" android:title="@string/statusbar_text_size_title" android:defaultValue="13" android:min="8" android:max="40" app:seekBarIncrement="1" />
+        <SeekBarPreference android:key="systemui_statusbar_network_speed_text_size" android:title="@string/statusbar_text_size_title" android:defaultValue="7" android:min="6" android:max="40" app:seekBarIncrement="1" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_network_speed_bold" android:title="@string/statusbar_bold_title" android:defaultValue="false" />
         <ListPreference android:key="systemui_statusbar_network_speed_align" android:title="@string/statusbar_align_title" android:entries="@array/statusbar_alignments" android:entryValues="@array/statusbar_alignment_values" android:defaultValue="start" app:useSimpleSummaryProvider="true" />
         <SeekBarPreference android:key="systemui_statusbar_network_speed_fixed_width" android:title="@string/statusbar_fixed_width_title" android:defaultValue="0" android:min="0" android:max="180" app:seekBarIncrement="1" />

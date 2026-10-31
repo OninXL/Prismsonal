@@ -170,7 +170,8 @@ public final class PreferenceStore {
             "systemui_statusbar_device_temperature_fixed_width",
             "systemui_statusbar_device_temperature_left_margin",
             "systemui_statusbar_device_temperature_right_margin",
-            "systemui_statusbar_device_temperature_vertical_offset"
+            "systemui_statusbar_device_temperature_vertical_offset",
+            "systemui_statusbar_battery_info_decimal"
     };
 
     private PreferenceStore() {
@@ -243,6 +244,10 @@ public final class PreferenceStore {
             editor.putString(KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0");
             changed = true;
         }
+        changed |= migrateTextIndicatorDefaultSize(editor, preferences,
+                "systemui_statusbar_network_speed_text_size");
+        changed |= migrateTextIndicatorDefaultSize(editor, preferences,
+                "systemui_statusbar_battery_info_text_size");
         for (String key : REMOVED_FEATURE_KEYS) {
             if (preferences.contains(key)) {
                 editor.remove(key);
@@ -253,6 +258,17 @@ public final class PreferenceStore {
             // 迁移必须在远程偏好同步前完成，避免 SystemUI 读取到旧的混合配置。
             editor.commit();
         }
+    }
+
+    /** 将旧版直接使用 13sp 的默认值收紧为双行状态栏信息适用的 7sp。 */
+    private static boolean migrateTextIndicatorDefaultSize(SharedPreferences.Editor editor,
+            SharedPreferences preferences, String key) {
+        Object value = preferences.getAll().get(key);
+        if (value instanceof Integer && (Integer) value == 13) {
+            editor.putInt(key, 7);
+            return true;
+        }
+        return false;
     }
 
     public static boolean isFeatureKey(String key) {

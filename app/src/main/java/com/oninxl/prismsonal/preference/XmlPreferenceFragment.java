@@ -204,6 +204,10 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
         if (key.contains("clock_text_size")) {
             return 12;
         }
+        if ("systemui_statusbar_network_speed_text_size".equals(key)
+                || "systemui_statusbar_battery_info_text_size".equals(key)) {
+            return 7;
+        }
         if (key.contains("text_size")) {
             return 13;
         }

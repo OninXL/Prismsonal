@@ -46,7 +46,11 @@ final class StatusBarTextIndicatorController {
     private static final String KEY_BATTERY = PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED;
     private static final String TAG_PREFIX = "prismsonal.statusbar.text.";
     private static final String BATTERY_UEVENT = "/sys/class/power_supply/battery/uevent";
-    private static final int DEFAULT_TEXT_SIZE_SP = 13;
+    /**
+     * 双行状态栏信息应比时钟更紧凑。HyperCeiler 的双行样式会把 13 的配置值折半，
+     * 这里直接使用等效的 sp 值，避免把时钟字号原样套用到信息控件上。
+     */
+    private static final int DEFAULT_TEXT_SIZE_SP = 7;
 
     private final ModuleEntry module;
     private final HookTemplate hooks;
@@ -240,11 +244,7 @@ final class StatusBarTextIndicatorController {
         float density = textView.getResources().getDisplayMetrics().density;
 
         TextStyle baseStyle = baseTextStyles.get(textView);
-        if (textSize == DEFAULT_TEXT_SIZE_SP && baseStyle != null) {
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseStyle.textSizePx);
-        } else {
-            textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
-        }
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
         Typeface baseTypeface = baseStyle == null ? Typeface.DEFAULT : baseStyle.typeface;
         textView.setTypeface(RemotePreferenceReader.isEnabled(module, prefix + "bold")
                 ? Typeface.create(baseTypeface, Typeface.BOLD) : baseTypeface);
@@ -426,14 +426,13 @@ final class StatusBarTextIndicatorController {
                 "systemui_statusbar_battery_info_hide_unit", "none");
         boolean hideTemperatureUnit = "all".equals(units) || "temperature".equals(units);
         boolean hideCurrentUnit = "all".equals(units) || "current_power".equals(units);
-        boolean decimal = RemotePreferenceReader.isEnabled(module, "systemui_statusbar_battery_info_decimal");
-        String temperatureText = (decimal ? String.format(Locale.getDefault(), "%.1f", temperature / 10f)
-                : formatTemperature(temperature)) + (hideTemperatureUnit ? "" : "℃");
+        String temperatureText = formatThreeSignificantDigits(temperature / 10d)
+                + (hideTemperatureUnit ? "" : "℃");
         String preferredUnit = Math.abs(rawCurrent) > 999 ? "A" : "mA";
         String currentText = (Math.abs(rawCurrent) > 999
-                ? String.format(Locale.getDefault(), "%.2f", rawCurrent / 1000f)
-                : String.valueOf(rawCurrent)) + (hideCurrentUnit ? "" : preferredUnit);
-        String powerText = String.format(Locale.getDefault(), "%.2f", Math.abs(voltage * rawCurrent) / 1000f)
+                ? formatThreeSignificantDigits(rawCurrent / 1000d)
+                : formatThreeSignificantDigits(rawCurrent)) + (hideCurrentUnit ? "" : preferredUnit);
+        String powerText = formatThreeSignificantDigits(Math.abs(voltage * rawCurrent) / 1000d)
                 + (hideCurrentUnit ? "" : "W");
         String separator = RemotePreferenceReader.isEnabled(module,
                 "systemui_statusbar_battery_info_single_line") ? " " : "\n";
@@ -468,16 +467,25 @@ final class StatusBarTextIndicatorController {
             value /= 1024d;
             prefix = "K";
         }
-        String number = value < 100d ? String.format(Locale.getDefault(), "%.1f", value)
-                : String.format(Locale.getDefault(), "%.0f", value);
+        String number = formatThreeSignificantDigits(value);
         return number + prefix + (hideUnit ? "" : "/s");
     }
 
-    private static String formatTemperature(int value) {
-        if (value % 10 == 0) {
-            return String.valueOf(value / 10);
+    /**
+     * 保持显示宽度稳定且可比较：个位数保留两位、小于百的数保留一位，
+     * 其余保留整数，统一显示三位有效数字。
+     */
+    private static String formatThreeSignificantDigits(double value) {
+        int fractionDigits = Math.abs(value) < 10d ? 2 : Math.abs(value) < 100d ? 1 : 0;
+        double scale = Math.pow(10d, fractionDigits);
+        double rounded = Math.round(value * scale) / scale;
+        if (fractionDigits == 2 && Math.abs(rounded) >= 10d) {
+            fractionDigits = 1;
         }
-        return String.format(Locale.getDefault(), "%.1f", value / 10f);
+        if (fractionDigits == 1 && Math.abs(rounded) >= 100d) {
+            fractionDigits = 0;
+        }
+        return String.format(Locale.getDefault(), "%." + fractionDigits + "f", value);
     }
 
     private static Properties readBatteryProperties() {
@@ -522,16 +530,14 @@ final class StatusBarTextIndicatorController {
     }
 
     private static final class TextStyle {
-        final float textSizePx;
         final Typeface typeface;
 
-        TextStyle(float textSizePx, Typeface typeface) {
-            this.textSizePx = textSizePx;
+        TextStyle(Typeface typeface) {
             this.typeface = typeface == null ? Typeface.DEFAULT : typeface;
         }
 
         static TextStyle from(TextView textView) {
-            return new TextStyle(textView.getTextSize(), textView.getTypeface());
+            return new TextStyle(textView.getTypeface());
         }
     }
 
