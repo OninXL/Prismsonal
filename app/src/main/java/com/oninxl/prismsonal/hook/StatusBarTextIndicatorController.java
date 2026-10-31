@@ -3,7 +3,6 @@ package com.oninxl.prismsonal.hook;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
-import android.net.TrafficStats;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.PowerManager;
@@ -12,7 +11,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.oninxl.prismsonal.ModuleEntry;
@@ -42,7 +40,6 @@ final class StatusBarTextIndicatorController {
             "com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView",
             "com.android.systemui.statusbar.phone.PhoneStatusBarView"
     };
-    private static final String KEY_NETWORK = PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED;
     private static final String KEY_BATTERY = PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED;
     private static final String TAG_PREFIX = "prismsonal.statusbar.text.";
     private static final String BATTERY_UEVENT = "/sys/class/power_supply/battery/uevent";
@@ -66,9 +63,6 @@ final class StatusBarTextIndicatorController {
     private HandlerThread workerThread;
     private Handler workerHandler;
     private boolean attachmentSeen;
-    private long lastTrafficSampleTime;
-    private long lastTxBytes = -1L;
-    private long lastRxBytes = -1L;
 
     StatusBarTextIndicatorController(ModuleEntry module, HookTemplate hooks, Set<String> observedFeatures) {
         this.module = module;
@@ -77,7 +71,7 @@ final class StatusBarTextIndicatorController {
     }
 
     void install(ClassLoader classLoader) {
-        if (!RemotePreferenceReader.isAnyEnabled(module, KEY_NETWORK, KEY_BATTERY)) {
+        if (!RemotePreferenceReader.isEnabled(module, KEY_BATTERY)) {
             return;
         }
         List<java.lang.reflect.Method> targets = new ArrayList<>();
@@ -96,18 +90,29 @@ final class StatusBarTextIndicatorController {
                 Object result = chain.proceed();
                 Object targetView = chain.getThisObject();
                 if (targetView instanceof ViewGroup) {
-                    ((ViewGroup) targetView).post(() -> attach((ViewGroup) targetView));
+                    ((ViewGroup) targetView).post(() -> attachSafely((ViewGroup) targetView));
                 }
                 return result;
             });
         }
     }
 
+    /** 任何布局差异都只能禁用本模块的文本控件，绝不能影响 SystemUI 自身生命周期。 */
+    private void attachSafely(ViewGroup root) {
+        try {
+            attach(root);
+        } catch (Throwable throwable) {
+            module.error("状态栏信息控件挂接失败", throwable);
+        }
+    }
+
     private void attach(ViewGroup root) {
         boolean attached = false;
-        attached |= attachFeature(root, KEY_NETWORK, "network", false);
-        attached |= attachFeature(root, KEY_BATTERY, "battery", RemotePreferenceReader.isEnabled(
-                module, "systemui_statusbar_battery_info_at_right"));
+        try {
+            attached |= attachFeature(root, KEY_BATTERY, "battery", false);
+        } catch (Throwable throwable) {
+            module.error("电池信息挂接失败", throwable);
+        }
         if (attached) {
             attachmentSeen = true;
             ensureClockColorObserver(root);
@@ -122,7 +127,8 @@ final class StatusBarTextIndicatorController {
             return false;
         }
         View clock = findNamedView(root, "clock");
-        ViewGroup target = atRight ? findRightContainer(root) : parentOf(clock);
+        RightContainer rightContainer = atRight ? findSafeRightContainer(root) : null;
+        ViewGroup target = atRight ? rightContainer == null ? null : rightContainer.parent : parentOf(clock);
         if (target == null) {
             return false;
         }
@@ -131,7 +137,8 @@ final class StatusBarTextIndicatorController {
         if (textView == null) {
             textView = createTextView(root.getContext(), name, clock);
             try {
-                int index = atRight || clock == null ? target.getChildCount()
+                // 只能插入状态图标列表的外层父容器，禁止向 statusIcons 本身添加普通 TextView。
+                int index = atRight ? rightContainer.index : clock == null ? target.getChildCount()
                         : Math.min(target.getChildCount(), target.indexOfChild(clock) + 1);
                 target.addView(textView, index);
             } catch (Throwable throwable) {
@@ -237,47 +244,28 @@ final class StatusBarTextIndicatorController {
         String prefix = getPreferencePrefix(featureKey);
         int textSize = RemotePreferenceReader.getInt(module, prefix + "text_size",
                 DEFAULT_TEXT_SIZE_SP);
-        int fixedWidth = RemotePreferenceReader.getInt(module, prefix + "fixed_width", 0);
-        int leftMargin = RemotePreferenceReader.getInt(module, prefix + "left_margin", 0);
-        int rightMargin = RemotePreferenceReader.getInt(module, prefix + "right_margin", 0);
-        int verticalOffset = RemotePreferenceReader.getInt(module, prefix + "vertical_offset", 0);
-        float density = textView.getResources().getDisplayMetrics().density;
-
         TextStyle baseStyle = baseTextStyles.get(textView);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
         Typeface baseTypeface = baseStyle == null ? Typeface.DEFAULT : baseStyle.typeface;
         textView.setTypeface(RemotePreferenceReader.isEnabled(module, prefix + "bold")
                 ? Typeface.create(baseTypeface, Typeface.BOLD) : baseTypeface);
-        textView.setTranslationY(verticalOffset * density);
-        String align = RemotePreferenceReader.getString(module, prefix + "align", "start");
-        if ("center".equals(align)) {
-            textView.setGravity(Gravity.CENTER);
-        } else if ("end".equals(align)) {
-            textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        } else {
-            textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        boolean multipleLines = usesMultipleLines(featureKey);
+        textView.setSingleLine(!multipleLines);
+        TextView sourceClock = sourceClocks.get(textView);
+        textView.setIncludeFontPadding(multipleLines ? false
+                : sourceClock == null || sourceClock.getIncludeFontPadding());
+        textView.setLineSpacing(0f, multipleLines ? 0.9f : 1f);
+        ViewGroup.LayoutParams layoutParams = textView.getLayoutParams();
+        if (layoutParams != null) {
+            // 让双行文本在状态栏固定高度内居中，避免 wrap-content 的基线下沉。
+            layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            textView.setLayoutParams(layoutParams);
         }
-
-        int width = fixedWidth > 0 ? Math.round(fixedWidth * density)
-                : ViewGroup.LayoutParams.WRAP_CONTENT;
-        ViewGroup parent = parentOf(textView);
-        ViewGroup.MarginLayoutParams layoutParams;
-        if (parent instanceof LinearLayout) {
-            layoutParams = new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT);
-        } else {
-            layoutParams = new ViewGroup.MarginLayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT);
-        }
-        layoutParams.setMarginStart(Math.round(leftMargin * density));
-        layoutParams.setMarginEnd(Math.round(rightMargin * density));
-        textView.setLayoutParams(layoutParams);
-        textView.setSingleLine(!usesMultipleLines(featureKey));
     }
 
     private boolean usesMultipleLines(String featureKey) {
-        if (KEY_NETWORK.equals(featureKey)) {
-            return "dual".equals(RemotePreferenceReader.getString(module,
-                    "systemui_statusbar_network_speed_mode", "down"));
-        }
         String prefix = "systemui_statusbar_battery_info_";
         boolean singleLine = RemotePreferenceReader.isEnabled(module, prefix + "single_line");
         String content = RemotePreferenceReader.getString(module, prefix + "content", "temp_current");
@@ -287,9 +275,6 @@ final class StatusBarTextIndicatorController {
     }
 
     private static String getPreferencePrefix(String featureKey) {
-        if (KEY_NETWORK.equals(featureKey)) {
-            return "systemui_statusbar_network_speed_";
-        }
         return "systemui_statusbar_battery_info_";
     }
 
@@ -301,24 +286,8 @@ final class StatusBarTextIndicatorController {
             workerThread = new HandlerThread("PrismsonalStatusInfo");
             workerThread.start();
             workerHandler = new Handler(workerThread.getLooper());
-            if (RemotePreferenceReader.isEnabled(module, KEY_NETWORK)) {
-                workerHandler.post(this::refreshNetworkOnWorker);
-            }
             if (RemotePreferenceReader.isEnabled(module, KEY_BATTERY)) {
                 workerHandler.post(this::refreshBatteryOnWorker);
-            }
-        }
-    }
-
-    private void refreshNetworkOnWorker() {
-        boolean enabled = RemotePreferenceReader.isEnabled(module, KEY_NETWORK);
-        String content = enabled && isScreenOn() ? buildNetworkSpeedText() : "";
-        mainHandler.post(() -> updateFeatureViews(KEY_NETWORK, content));
-        if (enabled) {
-            Handler handler = getWorkerHandler();
-            if (handler != null) {
-                handler.postDelayed(this::refreshNetworkOnWorker,
-                        getIntervalMillis("systemui_statusbar_network_speed_interval"));
             }
         }
     }
@@ -374,40 +343,6 @@ final class StatusBarTextIndicatorController {
         return true;
     }
 
-    private String buildNetworkSpeedText() {
-        long now = System.currentTimeMillis();
-        long tx = TrafficStats.getTotalTxBytes();
-        long rx = TrafficStats.getTotalRxBytes();
-        long txSpeed = 0;
-        long rxSpeed = 0;
-        if (tx >= 0 && rx >= 0 && lastTrafficSampleTime > 0) {
-            long elapsed = Math.max(1, now - lastTrafficSampleTime);
-            txSpeed = Math.max(0, (tx - lastTxBytes) * 1000L / elapsed);
-            rxSpeed = Math.max(0, (rx - lastRxBytes) * 1000L / elapsed);
-        }
-        lastTrafficSampleTime = now;
-        lastTxBytes = tx;
-        lastRxBytes = rx;
-
-        int threshold = RemotePreferenceReader.getInt(module,
-                "systemui_statusbar_network_speed_slow_threshold", 64) * 1024;
-        if (RemotePreferenceReader.isEnabled(module, "systemui_statusbar_network_speed_hide_slow")
-                && Math.max(txSpeed, rxSpeed) < threshold) {
-            return "";
-        }
-        boolean hideUnit = RemotePreferenceReader.isEnabled(module,
-                "systemui_statusbar_network_speed_hide_unit");
-        String mode = RemotePreferenceReader.getString(module,
-                "systemui_statusbar_network_speed_mode", "down");
-        if ("dual".equals(mode)) {
-            return "↑" + formatSpeed(txSpeed, hideUnit) + "\n↓" + formatSpeed(rxSpeed, hideUnit);
-        }
-        if ("single".equals(mode)) {
-            return "↑" + formatSpeed(txSpeed, hideUnit) + " ↓" + formatSpeed(rxSpeed, hideUnit);
-        }
-        return "↓" + formatSpeed(rxSpeed, hideUnit);
-    }
-
     private String buildBatteryText(Properties properties) {
         if (properties == null || (RemotePreferenceReader.isEnabled(module,
                 "systemui_statusbar_battery_info_charging_only")
@@ -415,9 +350,7 @@ final class StatusBarTextIndicatorController {
             return "";
         }
         int temperature = getIntProperty(properties, "POWER_SUPPLY_TEMP");
-        float ratio = RemotePreferenceReader.isEnabled(module,
-                "systemui_statusbar_battery_info_current_raw") ? 1f : 1000f;
-        int rawCurrent = -Math.round(getIntProperty(properties, "POWER_SUPPLY_CURRENT_NOW") / ratio);
+        int rawCurrent = -Math.round(getIntProperty(properties, "POWER_SUPPLY_CURRENT_NOW") / 1000f);
         if (RemotePreferenceReader.isEnabled(module, "systemui_statusbar_battery_info_positive_current")) {
             rawCurrent = Math.abs(rawCurrent);
         }
@@ -455,20 +388,6 @@ final class StatusBarTextIndicatorController {
                 return reverse ? currentText + separator + temperatureText
                         : temperatureText + separator + currentText;
         }
-    }
-
-    private static String formatSpeed(long bytesPerSecond, boolean hideUnit) {
-        double value = bytesPerSecond;
-        String prefix = "B";
-        if (value >= 1024d * 1024d) {
-            value /= 1024d * 1024d;
-            prefix = "M";
-        } else if (value >= 1024d) {
-            value /= 1024d;
-            prefix = "K";
-        }
-        String number = formatThreeSignificantDigits(value);
-        return number + prefix + (hideUnit ? "" : "/s");
     }
 
     /**
@@ -514,14 +433,26 @@ final class StatusBarTextIndicatorController {
         return id == 0 ? null : root.findViewById(id);
     }
 
-    private static ViewGroup findRightContainer(View root) {
-        for (String name : new String[]{"statusIcons", "status_icons", "system_icon_area"}) {
-            View candidate = findNamedView(root, name);
-            if (candidate instanceof ViewGroup) {
-                return (ViewGroup) candidate;
+    /**
+     * statusIcons 是 SystemUI 的受管图标列表，只能容纳系统图标视图。自定义文本必须放到其父
+     * 容器，位置紧邻 statusIcons 之前，才能既位于右侧最左端又避免 IconManager 类型转换崩溃。
+     */
+    private static RightContainer findSafeRightContainer(View root) {
+        for (String name : new String[]{"statusIcons", "status_icons"}) {
+            View icons = findNamedView(root, name);
+            ViewGroup parent = parentOf(icons);
+            if (parent != null && !isManagedIconContainer(parent)) {
+                int index = parent.indexOfChild(icons);
+                if (index >= 0) {
+                    return new RightContainer(parent, index);
+                }
             }
         }
         return null;
+    }
+
+    private static boolean isManagedIconContainer(ViewGroup view) {
+        return view.getClass().getName().contains("StatusIconContainer");
     }
 
     private static ViewGroup parentOf(View view) {
@@ -538,6 +469,16 @@ final class StatusBarTextIndicatorController {
 
         static TextStyle from(TextView textView) {
             return new TextStyle(textView.getTypeface());
+        }
+    }
+
+    private static final class RightContainer {
+        final ViewGroup parent;
+        final int index;
+
+        RightContainer(ViewGroup parent, int index) {
+            this.parent = parent;
+            this.index = index;
         }
     }
 

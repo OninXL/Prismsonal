@@ -67,8 +67,7 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
             if (preference instanceof PreferenceGroup) {
                 bindValueSummaries((PreferenceGroup) preference);
             } else if (preference instanceof ListPreference) {
-                ((ListPreference) preference).setSummaryProvider(
-                        ListPreference.SimpleSummaryProvider.getInstance());
+                bindListPreference((ListPreference) preference);
             } else if (preference instanceof EditTextPreference) {
                 ((EditTextPreference) preference).setSummaryProvider(
                         EditTextPreference.SimpleSummaryProvider.getInstance());
@@ -78,8 +77,24 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
         }
     }
 
+    /** 列表项与 Hook 共用模块配置文件，避免界面回显和远程配置分离。 */
+    private void bindListPreference(ListPreference preference) {
+        String fallback = preference.getValue();
+        preference.setPersistent(false);
+        preference.setValue(PreferenceStore.getStringValue(requireContext(), preference.getKey(), fallback));
+        preference.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
+        preference.setOnPreferenceChangeListener((changed, value) -> {
+            if (!(value instanceof String)) {
+                return false;
+            }
+            PreferenceStore.setStringValue(requireContext(), changed.getKey(), (String) value);
+            return true;
+        });
+    }
+
     private void bindSeekBar(SeekBarPreference preference) {
-        int fallback = preference.getValue();
+        // Preference 在关闭持久化前可能已经加载了旧的框架默认值，不能将该值当作模块默认值。
+        int fallback = defaultValueFor(preference.getKey(), preference.getValue());
         preference.setPersistent(false);
         preference.setValue(PreferenceStore.getIntValue(requireContext(), preference.getKey(), fallback));
         updateSeekBarSummary(preference);
@@ -188,6 +203,9 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
         }
         if (key.startsWith("navigation_custom_")) {
             return 100;
+        }
+        if ("systemui_statusbar_network_speed_interval".equals(key)) {
+            return 4;
         }
         if (key.contains("interval")) {
             return 2;

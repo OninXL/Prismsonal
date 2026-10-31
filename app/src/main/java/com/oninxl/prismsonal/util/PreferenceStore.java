@@ -171,7 +171,23 @@ public final class PreferenceStore {
             "systemui_statusbar_device_temperature_left_margin",
             "systemui_statusbar_device_temperature_right_margin",
             "systemui_statusbar_device_temperature_vertical_offset",
-            "systemui_statusbar_battery_info_decimal"
+            "systemui_statusbar_battery_info_decimal",
+            "systemui_statusbar_network_speed_fixed_width",
+            "systemui_statusbar_network_speed_left_margin",
+            "systemui_statusbar_network_speed_right_margin",
+            "systemui_statusbar_network_speed_vertical_offset",
+            "systemui_statusbar_battery_info_fixed_width",
+            "systemui_statusbar_battery_info_left_margin",
+            "systemui_statusbar_battery_info_right_margin",
+            "systemui_statusbar_battery_info_vertical_offset",
+            "systemui_statusbar_network_speed_align",
+            "systemui_statusbar_battery_info_align",
+            "systemui_statusbar_network_speed_at_right",
+            "systemui_statusbar_network_speed_at_left",
+            "systemui_statusbar_battery_info_at_right",
+            "systemui_statusbar_network_speed_hide_unit",
+            "systemui_statusbar_network_speed_clock_style",
+            "systemui_statusbar_battery_info_current_raw"
     };
 
     private PreferenceStore() {
@@ -294,6 +310,14 @@ public final class PreferenceStore {
             return;
         }
         local(context).edit().putString(key, value).commit();
+    }
+
+    public static String getStringValue(Context context, String key, String fallback) {
+        if (!isFeatureKey(key)) {
+            return fallback;
+        }
+        Object value = local(context).getAll().get(key);
+        return value instanceof String ? (String) value : fallback;
     }
 
     /** 数值设置与开关使用同一存储和同步路径，避免滑块页面重建后回退到 XML 默认值。 */
