@@ -79,6 +79,9 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
     }
 
     private void bindSeekBar(SeekBarPreference preference) {
+        int fallback = preference.getValue();
+        preference.setPersistent(false);
+        preference.setValue(PreferenceStore.getIntValue(requireContext(), preference.getKey(), fallback));
         updateSeekBarSummary(preference);
         preference.setOnPreferenceClickListener(clicked -> {
             showSeekBarEditor(preference);
@@ -86,7 +89,9 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
         });
         preference.setOnPreferenceChangeListener((changed, value) -> {
             if (value instanceof Integer) {
-                updateSeekBarSummary(preference, (Integer) value);
+                int number = (Integer) value;
+                PreferenceStore.setIntValue(requireContext(), preference.getKey(), number);
+                updateSeekBarSummary(preference, number);
             }
             return true;
         });

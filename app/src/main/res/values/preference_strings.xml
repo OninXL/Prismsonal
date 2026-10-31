@@ -48,12 +48,8 @@
     <string name="statusbar_mobile_summary">控制移动信号显示逻辑、双排信号图标和网络类型文本</string>
     <string name="statusbar_network_speed_title">网速指示器</string>
     <string name="statusbar_network_speed_summary">独立采样流量并显示在状态栏</string>
-    <string name="statusbar_battery_style_title">电池图标与百分比</string>
-    <string name="statusbar_battery_style_summary">隐藏电池元素并调整百分比文本样式</string>
     <string name="statusbar_battery_info_title">显示电池信息</string>
     <string name="statusbar_battery_info_summary">显示真实温度、电流和功率，参考 customiuizer 的信息组合</string>
-    <string name="statusbar_device_temperature_title">显示设备温度</string>
-    <string name="statusbar_device_temperature_summary">显示电池与 CPU 热区温度，自动跳过异常热区</string>
 
     <string name="statusbar_icons_network_category">网络</string>
     <string name="statusbar_icons_privacy_category">蓝牙和隐私</string>
@@ -109,12 +105,6 @@
     <string name="statusbar_clock_style_category">文本与布局</string>
 
     <string name="statusbar_battery_visibility_category">显示控制</string>
-    <string name="statusbar_battery_style_category">百分比样式</string>
-    <string name="statusbar_hide_battery_icon_title">隐藏电池图标</string>
-    <string name="statusbar_hide_battery_percent_title">隐藏电量数字</string>
-    <string name="statusbar_hide_battery_percent_mark_title">隐藏百分号</string>
-    <string name="statusbar_hide_battery_charging_title">隐藏充电指示器</string>
-    <string name="statusbar_battery_style_enable_title">自定义电量文本样式</string>
 
     <string name="statusbar_battery_info_enable_title">显示电池信息</string>
     <string name="statusbar_battery_info_content_category">内容与采样</string>
@@ -129,10 +119,6 @@
     <string name="statusbar_battery_info_interval_title">刷新间隔 (秒)</string>
     <string name="statusbar_battery_info_layout_category">位置与文本</string>
 
-    <string name="statusbar_device_temperature_enable_title">显示设备温度</string>
-    <string name="statusbar_device_temperature_content_category">内容与采样</string>
-    <string name="statusbar_device_temperature_content_title">显示内容</string>
-    <string name="statusbar_device_temperature_layout_category">位置与文本</string>
 
     <string name="statusbar_place_right_title">显示在状态栏右侧</string>
     <string name="statusbar_text_size_title">文本大小 (sp)</string>

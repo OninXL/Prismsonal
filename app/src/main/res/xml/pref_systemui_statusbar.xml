@@ -4,7 +4,5 @@
     <Preference android:key="systemui_statusbar_mobile_page" android:title="@string/statusbar_mobile_title" android:summary="@string/statusbar_mobile_summary" />
     <Preference android:key="systemui_statusbar_network_speed_page" android:title="@string/statusbar_network_speed_title" android:summary="@string/statusbar_network_speed_summary" />
     <Preference android:key="systemui_statusbar_clock_page" android:title="@string/statusbar_clock_title" android:summary="@string/statusbar_clock_summary" />
-    <Preference android:key="systemui_statusbar_battery_style_page" android:title="@string/statusbar_battery_style_title" android:summary="@string/statusbar_battery_style_summary" />
     <Preference android:key="systemui_statusbar_battery_info_page" android:title="@string/statusbar_battery_info_title" android:summary="@string/statusbar_battery_info_summary" />
-    <Preference android:key="systemui_statusbar_device_temperature_page" android:title="@string/statusbar_device_temperature_title" android:summary="@string/statusbar_device_temperature_summary" />
 </PreferenceScreen>

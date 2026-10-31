@@ -11,6 +11,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -18,22 +19,21 @@ import com.oninxl.prismsonal.ModuleEntry;
 import com.oninxl.prismsonal.util.PreferenceStore;
 import com.oninxl.prismsonal.util.RemotePreferenceReader;
 
-import java.io.File;
 import java.io.FileInputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * 在 Android 17 的状态栏根视图上插入独立文本控件。
  *
- * <p>参考 HyperCeiler 的 Android 17 入口类，并保留 customiuizer 的 uevent/thermal 数据格式。
+ * <p>参考 HyperCeiler 的 Android 17 入口类，并保留 customiuizer 的电池 uevent 数据格式。
  * 不依赖隐藏的 Kotlin Flow 实现，因此 Android/HyperOS 更新时只会失去文本注入，不会破坏原有
  * 状态栏图标管线。</p>
  */
@@ -44,15 +44,18 @@ final class StatusBarTextIndicatorController {
     };
     private static final String KEY_NETWORK = PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED;
     private static final String KEY_BATTERY = PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED;
-    private static final String KEY_TEMPERATURE = PreferenceStore.KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED;
     private static final String TAG_PREFIX = "prismsonal.statusbar.text.";
     private static final String BATTERY_UEVENT = "/sys/class/power_supply/battery/uevent";
-    private static final String THERMAL_ROOT = "/sys/devices/virtual/thermal";
+    private static final int DEFAULT_TEXT_SIZE_SP = 13;
 
     private final ModuleEntry module;
     private final HookTemplate hooks;
     private final Set<String> observedFeatures;
     private final Map<String, List<TextView>> views = new HashMap<>();
+    private final Map<TextView, TextStyle> baseTextStyles = new WeakHashMap<>();
+    private final Map<TextView, TextView> sourceClocks = new WeakHashMap<>();
+    private final Map<ViewGroup, ViewTreeObserver.OnPreDrawListener> clockColorObservers =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private final Handler mainHandler = new Handler();
     private final Object workerLock = new Object();
 
@@ -70,7 +73,7 @@ final class StatusBarTextIndicatorController {
     }
 
     void install(ClassLoader classLoader) {
-        if (!RemotePreferenceReader.isAnyEnabled(module, KEY_NETWORK, KEY_BATTERY, KEY_TEMPERATURE)) {
+        if (!RemotePreferenceReader.isAnyEnabled(module, KEY_NETWORK, KEY_BATTERY)) {
             return;
         }
         List<java.lang.reflect.Method> targets = new ArrayList<>();
@@ -101,10 +104,9 @@ final class StatusBarTextIndicatorController {
         attached |= attachFeature(root, KEY_NETWORK, "network", false);
         attached |= attachFeature(root, KEY_BATTERY, "battery", RemotePreferenceReader.isEnabled(
                 module, "systemui_statusbar_battery_info_at_right"));
-        attached |= attachFeature(root, KEY_TEMPERATURE, "temperature", RemotePreferenceReader.isEnabled(
-                module, "systemui_statusbar_device_temperature_at_right"));
         if (attached) {
             attachmentSeen = true;
+            ensureClockColorObserver(root);
             startWorkerIfNeeded();
         } else if (!attachmentSeen) {
             module.info("状态栏信息显示不支持：未找到时钟或系统图标容器");
@@ -133,17 +135,14 @@ final class StatusBarTextIndicatorController {
                 return false;
             }
         }
+        TextView clockText = clock instanceof TextView ? (TextView) clock : null;
+        rememberBaseTextStyle(textView, clockText);
         List<TextView> featureViews = views.computeIfAbsent(featureKey, ignored -> new ArrayList<>());
         if (!featureViews.contains(textView)) {
             featureViews.add(textView);
         }
         applyTextStyle(textView, featureKey);
-        if (clock instanceof TextView) {
-            ColorStateList colors = ((TextView) clock).getTextColors();
-            if (colors != null) {
-                textView.setTextColor(colors);
-            }
-        }
+        syncClockTextColor(textView, clockText);
         reportObserved(featureKey, "状态栏信息控件已插入" + (atRight ? "右侧" : "左侧"));
         return true;
     }
@@ -159,26 +158,96 @@ final class StatusBarTextIndicatorController {
             textView.setTextAppearance(styleId);
         }
         if (clock instanceof TextView) {
-            ColorStateList colors = ((TextView) clock).getTextColors();
-            if (colors != null) {
-                textView.setTextColor(colors);
-            }
+            copyClockTextAppearance(textView, (TextView) clock);
         }
         return textView;
     }
 
+    private void rememberBaseTextStyle(TextView textView, TextView clock) {
+        if (!baseTextStyles.containsKey(textView)) {
+            baseTextStyles.put(textView, TextStyle.from(clock == null ? textView : clock));
+        }
+        if (clock != null) {
+            sourceClocks.put(textView, clock);
+        }
+    }
+
+    private static void copyClockTextAppearance(TextView target, TextView clock) {
+        target.setTextSize(TypedValue.COMPLEX_UNIT_PX, clock.getTextSize());
+        target.setTypeface(clock.getTypeface());
+        target.setTextScaleX(clock.getTextScaleX());
+        target.setLetterSpacing(clock.getLetterSpacing());
+        target.setIncludeFontPadding(clock.getIncludeFontPadding());
+        syncClockTextColor(target, clock);
+    }
+
+    private static void syncClockTextColor(TextView target, TextView clock) {
+        if (clock == null) {
+            return;
+        }
+        ColorStateList colors = clock.getTextColors();
+        if (colors != null && !colors.equals(target.getTextColors())) {
+            target.setTextColor(colors);
+        }
+    }
+
+    private void ensureClockColorObserver(ViewGroup root) {
+        synchronized (clockColorObservers) {
+            if (clockColorObservers.containsKey(root)) {
+                return;
+            }
+            ViewTreeObserver.OnPreDrawListener listener = new ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    if (!root.isAttachedToWindow()) {
+                        ViewTreeObserver observer = root.getViewTreeObserver();
+                        if (observer.isAlive()) {
+                            observer.removeOnPreDrawListener(this);
+                        }
+                        synchronized (clockColorObservers) {
+                            clockColorObservers.remove(root);
+                        }
+                        return true;
+                    }
+                    View clock = findNamedView(root, "clock");
+                    if (!(clock instanceof TextView)) {
+                        return true;
+                    }
+                    TextView source = (TextView) clock;
+                    for (Map.Entry<TextView, TextView> entry : sourceClocks.entrySet()) {
+                        TextView target = entry.getKey();
+                        if (target != null && target.getParent() != null
+                                && entry.getValue() == source) {
+                            syncClockTextColor(target, source);
+                        }
+                    }
+                    return true;
+                }
+            };
+            root.getViewTreeObserver().addOnPreDrawListener(listener);
+            clockColorObservers.put(root, listener);
+        }
+    }
+
     private void applyTextStyle(TextView textView, String featureKey) {
         String prefix = getPreferencePrefix(featureKey);
-        int textSize = RemotePreferenceReader.getInt(module, prefix + "text_size", 13);
+        int textSize = RemotePreferenceReader.getInt(module, prefix + "text_size",
+                DEFAULT_TEXT_SIZE_SP);
         int fixedWidth = RemotePreferenceReader.getInt(module, prefix + "fixed_width", 0);
         int leftMargin = RemotePreferenceReader.getInt(module, prefix + "left_margin", 0);
         int rightMargin = RemotePreferenceReader.getInt(module, prefix + "right_margin", 0);
         int verticalOffset = RemotePreferenceReader.getInt(module, prefix + "vertical_offset", 0);
         float density = textView.getResources().getDisplayMetrics().density;
 
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        TextStyle baseStyle = baseTextStyles.get(textView);
+        if (textSize == DEFAULT_TEXT_SIZE_SP && baseStyle != null) {
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseStyle.textSizePx);
+        } else {
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
+        }
+        Typeface baseTypeface = baseStyle == null ? Typeface.DEFAULT : baseStyle.typeface;
         textView.setTypeface(RemotePreferenceReader.isEnabled(module, prefix + "bold")
-                ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                ? Typeface.create(baseTypeface, Typeface.BOLD) : baseTypeface);
         textView.setTranslationY(verticalOffset * density);
         String align = RemotePreferenceReader.getString(module, prefix + "align", "start");
         if ("center".equals(align)) {
@@ -209,26 +278,19 @@ final class StatusBarTextIndicatorController {
             return "dual".equals(RemotePreferenceReader.getString(module,
                     "systemui_statusbar_network_speed_mode", "down"));
         }
-        String prefix = KEY_BATTERY.equals(featureKey)
-                ? "systemui_statusbar_battery_info_"
-                : "systemui_statusbar_device_temperature_";
+        String prefix = "systemui_statusbar_battery_info_";
         boolean singleLine = RemotePreferenceReader.isEnabled(module, prefix + "single_line");
-        String content = RemotePreferenceReader.getString(module, prefix + "content",
-                KEY_BATTERY.equals(featureKey) ? "temp_current" : "both");
+        String content = RemotePreferenceReader.getString(module, prefix + "content", "temp_current");
         return !singleLine && ("temp_current".equals(content)
                 || "temp_power".equals(content)
-                || "current_power".equals(content)
-                || "both".equals(content));
+                || "current_power".equals(content));
     }
 
     private static String getPreferencePrefix(String featureKey) {
         if (KEY_NETWORK.equals(featureKey)) {
             return "systemui_statusbar_network_speed_";
         }
-        if (KEY_BATTERY.equals(featureKey)) {
-            return "systemui_statusbar_battery_info_";
-        }
-        return "systemui_statusbar_device_temperature_";
+        return "systemui_statusbar_battery_info_";
     }
 
     private void startWorkerIfNeeded() {
@@ -239,68 +301,66 @@ final class StatusBarTextIndicatorController {
             workerThread = new HandlerThread("PrismsonalStatusInfo");
             workerThread.start();
             workerHandler = new Handler(workerThread.getLooper());
-            workerHandler.post(this::refreshOnWorker);
-        }
-    }
-
-    private void refreshOnWorker() {
-        Map<String, String> contents = new HashMap<>();
-        boolean screenOn = isScreenOn();
-        if (screenOn && RemotePreferenceReader.isEnabled(module, KEY_NETWORK)) {
-            contents.put(KEY_NETWORK, buildNetworkSpeedText());
-        }
-        Properties batteryProperties = null;
-        if (screenOn && (RemotePreferenceReader.isEnabled(module, KEY_BATTERY)
-                || RemotePreferenceReader.isEnabled(module, KEY_TEMPERATURE))) {
-            batteryProperties = readBatteryProperties();
-        }
-        if (screenOn && RemotePreferenceReader.isEnabled(module, KEY_BATTERY)) {
-            contents.put(KEY_BATTERY, buildBatteryText(batteryProperties));
-        }
-        if (screenOn && RemotePreferenceReader.isEnabled(module, KEY_TEMPERATURE)) {
-            contents.put(KEY_TEMPERATURE, buildTemperatureText(batteryProperties));
-        }
-        mainHandler.post(() -> updateViews(contents));
-
-        Handler handler;
-        synchronized (workerLock) {
-            handler = workerHandler;
-        }
-        if (handler != null) {
-            handler.postDelayed(this::refreshOnWorker, getUpdateIntervalMillis());
-        }
-    }
-
-    private void updateViews(Map<String, String> contents) {
-        for (Map.Entry<String, List<TextView>> entry : views.entrySet()) {
-            String content = contents.get(entry.getKey());
-            boolean visible = content != null && !content.isEmpty();
-            for (TextView view : entry.getValue()) {
-                if (view.getParent() == null) {
-                    continue;
-                }
-                view.setVisibility(visible ? View.VISIBLE : View.GONE);
-                if (visible) {
-                    view.setText(content);
-                }
+            if (RemotePreferenceReader.isEnabled(module, KEY_NETWORK)) {
+                workerHandler.post(this::refreshNetworkOnWorker);
+            }
+            if (RemotePreferenceReader.isEnabled(module, KEY_BATTERY)) {
+                workerHandler.post(this::refreshBatteryOnWorker);
             }
         }
     }
 
-    private long getUpdateIntervalMillis() {
-        int interval = 10;
-        if (RemotePreferenceReader.isEnabled(module, KEY_NETWORK)) {
-            interval = Math.min(interval, RemotePreferenceReader.getInt(module,
-                    "systemui_statusbar_network_speed_interval", 2));
+    private void refreshNetworkOnWorker() {
+        boolean enabled = RemotePreferenceReader.isEnabled(module, KEY_NETWORK);
+        String content = enabled && isScreenOn() ? buildNetworkSpeedText() : "";
+        mainHandler.post(() -> updateFeatureViews(KEY_NETWORK, content));
+        if (enabled) {
+            Handler handler = getWorkerHandler();
+            if (handler != null) {
+                handler.postDelayed(this::refreshNetworkOnWorker,
+                        getIntervalMillis("systemui_statusbar_network_speed_interval"));
+            }
         }
-        if (RemotePreferenceReader.isEnabled(module, KEY_BATTERY)) {
-            interval = Math.min(interval, RemotePreferenceReader.getInt(module,
-                    "systemui_statusbar_battery_info_interval", 2));
+    }
+
+    private void refreshBatteryOnWorker() {
+        boolean enabled = RemotePreferenceReader.isEnabled(module, KEY_BATTERY);
+        String content = enabled && isScreenOn() ? buildBatteryText(readBatteryProperties()) : "";
+        mainHandler.post(() -> updateFeatureViews(KEY_BATTERY, content));
+        if (enabled) {
+            Handler handler = getWorkerHandler();
+            if (handler != null) {
+                handler.postDelayed(this::refreshBatteryOnWorker,
+                        getIntervalMillis("systemui_statusbar_battery_info_interval"));
+            }
         }
-        if (RemotePreferenceReader.isEnabled(module, KEY_TEMPERATURE)) {
-            interval = Math.min(interval, RemotePreferenceReader.getInt(module,
-                    "systemui_statusbar_device_temperature_interval", 2));
+    }
+
+    private Handler getWorkerHandler() {
+        synchronized (workerLock) {
+            return workerHandler;
         }
+    }
+
+    private void updateFeatureViews(String featureKey, String content) {
+        List<TextView> featureViews = views.get(featureKey);
+        if (featureViews == null) {
+            return;
+        }
+        boolean visible = content != null && !content.isEmpty();
+        for (TextView view : featureViews) {
+            if (view.getParent() == null) {
+                continue;
+            }
+            view.setVisibility(visible ? View.VISIBLE : View.GONE);
+            if (visible) {
+                view.setText(content);
+            }
+        }
+    }
+
+    private long getIntervalMillis(String key) {
+        int interval = RemotePreferenceReader.getInt(module, key, 2);
         return Math.max(1, Math.min(10, interval)) * 1000L;
     }
 
@@ -398,34 +458,6 @@ final class StatusBarTextIndicatorController {
         }
     }
 
-    private String buildTemperatureText(Properties properties) {
-        if (properties == null) {
-            return "";
-        }
-        int batteryTemperature = getIntProperty(properties, "POWER_SUPPLY_TEMP");
-        Integer cpuTemperature = readCpuTemperature();
-        if (cpuTemperature == null) {
-            return "";
-        }
-        boolean hideUnit = RemotePreferenceReader.isEnabled(module,
-                "systemui_statusbar_device_temperature_hide_unit");
-        String unit = hideUnit ? "" : "℃";
-        String battery = String.format(Locale.getDefault(), "%.1f", batteryTemperature / 10f) + unit;
-        String cpu = String.format(Locale.getDefault(), "%.1f", cpuTemperature / 1000f) + unit;
-        String content = RemotePreferenceReader.getString(module,
-                "systemui_statusbar_device_temperature_content", "both");
-        if ("battery".equals(content)) {
-            return battery;
-        }
-        if ("cpu".equals(content)) {
-            return cpu;
-        }
-        String separator = RemotePreferenceReader.isEnabled(module,
-                "systemui_statusbar_device_temperature_single_line") ? " " : "\n";
-        return RemotePreferenceReader.isEnabled(module, "systemui_statusbar_device_temperature_reverse")
-                ? cpu + separator + battery : battery + separator + cpu;
-    }
-
     private static String formatSpeed(long bytesPerSecond, boolean hideUnit) {
         double value = bytesPerSecond;
         String prefix = "B";
@@ -469,41 +501,6 @@ final class StatusBarTextIndicatorController {
         }
     }
 
-    private static Integer readCpuTemperature() {
-        File[] zones = new File(THERMAL_ROOT).listFiles(pathname -> pathname.getName().startsWith("thermal_zone"));
-        if (zones == null) {
-            return null;
-        }
-        Integer fallback = null;
-        for (File zone : zones) {
-            try {
-                int value = Integer.parseInt(readSmallFile(new File(zone, "temp")).trim());
-                if (value < 10000 || value > 150000) {
-                    continue;
-                }
-                String type = readSmallFile(new File(zone, "type")).toLowerCase(Locale.ROOT);
-                if (type.contains("cpu") || type.contains("soc") || type.contains("ap")
-                        || type.contains("cluster")) {
-                    return value;
-                }
-                if (fallback == null) {
-                    fallback = value;
-                }
-            } catch (Throwable ignored) {
-                // 某些热区不对 SystemUI 开放，继续检查其余热区。
-            }
-        }
-        return fallback;
-    }
-
-    private static String readSmallFile(File file) throws IOException {
-        try (FileInputStream input = new FileInputStream(file)) {
-            byte[] bytes = new byte[128];
-            int length = input.read(bytes);
-            return length <= 0 ? "" : new String(bytes, 0, length, StandardCharsets.UTF_8);
-        }
-    }
-
     private static View findNamedView(View root, String name) {
         int id = root.getResources().getIdentifier(name, "id", "com.android.systemui");
         return id == 0 ? null : root.findViewById(id);
@@ -522,6 +519,20 @@ final class StatusBarTextIndicatorController {
     private static ViewGroup parentOf(View view) {
         return view != null && view.getParent() instanceof ViewGroup
                 ? (ViewGroup) view.getParent() : null;
+    }
+
+    private static final class TextStyle {
+        final float textSizePx;
+        final Typeface typeface;
+
+        TextStyle(float textSizePx, Typeface typeface) {
+            this.textSizePx = textSizePx;
+            this.typeface = typeface == null ? Typeface.DEFAULT : typeface;
+        }
+
+        static TextStyle from(TextView textView) {
+            return new TextStyle(textView.getTextSize(), textView.getTypeface());
+        }
     }
 
     private void reportObserved(String featureKey, String detail) {

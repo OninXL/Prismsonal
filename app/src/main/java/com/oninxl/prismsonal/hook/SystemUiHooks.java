@@ -1,9 +1,5 @@
 package com.oninxl.prismsonal.hook;
 
-import android.graphics.Typeface;
-import android.util.TypedValue;
-import android.view.View;
-import android.widget.TextView;
 
 import com.oninxl.prismsonal.ModuleEntry;
 import com.oninxl.prismsonal.util.PreferenceStore;
@@ -32,10 +28,6 @@ public final class SystemUiHooks {
             "com.android.systemui.statusbar.phone.ui.MiuiStatusBarIconControllerImpl",
             "com.android.systemui.statusbar.phone.MiuiStatusBarIconControllerImpl"
     };
-    private static final String[] BATTERY_METER_CLASSES = {
-            "com.android.systemui.statusbar.views.MiuiBatteryMeterView",
-            "com.android.systemui.battery.MiuiBatteryMeterView"
-    };
     private static final String[] MOBILE_INTERACTOR_CLASSES = {
             "com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MiuiMobileIconInteractorImpl"
     };
@@ -56,7 +48,6 @@ public final class SystemUiHooks {
         installStatusBarSetIconHook(classLoader);
         installMiuiIconBlockLists(classLoader);
         new WifiIndicatorController(module, hooks, observedFeatures).install(classLoader);
-        installBatteryMeterHook(classLoader);
         installMobileTypeHook(classLoader);
         new MobileSignalController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarIconLayoutController(module, hooks, observedFeatures).install(classLoader);
@@ -245,36 +236,6 @@ public final class SystemUiHooks {
         }
     }
 
-    private void installBatteryMeterHook(ClassLoader classLoader) {
-        if (!RemotePreferenceReader.isAnyEnabled(module,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
-                PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_CHARGING,
-                PreferenceStore.KEY_STATUS_BAR_BATTERY_STYLE_ENABLED)) {
-            return;
-        }
-        List<Method> targets = findDeclaredMethods(classLoader, BATTERY_METER_CLASSES,
-                "updateAll$1", method -> method.getParameterCount() == 0);
-        if (targets.isEmpty()) {
-            targets = findDeclaredMethods(classLoader, BATTERY_METER_CLASSES,
-                    "updateAll", method -> method.getParameterCount() == 0);
-        }
-        if (targets.isEmpty()) {
-            module.info("电池图标样式不支持：未找到 MiuiBatteryMeterView 更新方法");
-            return;
-        }
-        for (Method target : targets) {
-            String hookId = "systemui.statusbar.battery-meter."
-                    + target.getDeclaringClass().getName() + "." + target.getName();
-            hooks.interceptOnce(hookId, target, chain -> {
-                Object result = chain.proceed();
-                applyBatteryMeterPreferences(chain.getThisObject());
-                return result;
-            });
-        }
-    }
-
     private void installMobileTypeHook(ClassLoader classLoader) {
         if (!RemotePreferenceReader.isEnabled(module,
                 PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED)) {
@@ -299,72 +260,6 @@ public final class SystemUiHooks {
                     "移动网络类型文本已替换");
             return customText;
         });
-    }
-
-    private void applyBatteryMeterPreferences(Object meter) {
-        if (meter == null) {
-            return;
-        }
-        boolean changed = false;
-        changed |= setViewVisibility(meter, PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
-                "mBatteryPercentView", "mBatteryTextDigitView");
-        changed |= setViewVisibility(meter, PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
-                "mBatteryPercentMarkView");
-        changed |= setViewVisibility(meter, PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_CHARGING,
-                "mBatteryChargingView", "mBatteryChargingIcon", "mChargingView");
-        changed |= setViewVisibility(meter, PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON,
-                "mBatteryIconView", "mBatteryIcon");
-
-        if (RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_BATTERY_STYLE_ENABLED)) {
-            changed |= styleBatteryText(meter, "mBatteryPercentView");
-            changed |= styleBatteryText(meter, "mBatteryTextDigitView");
-            changed |= styleBatteryText(meter, "mBatteryPercentMarkView");
-            if (changed) {
-                reportObserved(PreferenceStore.KEY_STATUS_BAR_BATTERY_STYLE_ENABLED,
-                        "电池百分比文本样式已应用");
-            }
-        }
-    }
-
-    private boolean setViewVisibility(Object target, String featureKey, String... fieldNames) {
-        if (!RemotePreferenceReader.isEnabled(module, featureKey)) {
-            return false;
-        }
-        boolean matched = false;
-        for (String fieldName : fieldNames) {
-            Object candidate = getFieldValue(target, fieldName);
-            if (candidate instanceof View) {
-                ((View) candidate).setVisibility(View.GONE);
-                matched = true;
-            }
-        }
-        if (matched) {
-            reportObserved(featureKey, "电池视图元素已隐藏");
-        }
-        return matched;
-    }
-
-    private boolean styleBatteryText(Object meter, String fieldName) {
-        Object candidate = getFieldValue(meter, fieldName);
-        if (!(candidate instanceof TextView)) {
-            return false;
-        }
-        TextView textView = (TextView) candidate;
-        int textSize = RemotePreferenceReader.getInt(module,
-                "systemui_statusbar_battery_text_size", 15);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
-        if (RemotePreferenceReader.isEnabled(module, "systemui_statusbar_battery_bold")) {
-            textView.setTypeface(Typeface.DEFAULT_BOLD);
-        }
-        float density = textView.getResources().getDisplayMetrics().density;
-        int left = Math.round(RemotePreferenceReader.getInt(module,
-                "systemui_statusbar_battery_left_margin", 0) * density);
-        int right = Math.round(RemotePreferenceReader.getInt(module,
-                "systemui_statusbar_battery_right_margin", 0) * density);
-        int top = Math.round(RemotePreferenceReader.getInt(module,
-                "systemui_statusbar_battery_vertical_offset", 0) * density);
-        textView.setPaddingRelative(left, top, right, 0);
-        return true;
     }
 
     private boolean hasConfiguredIconPolicy() {
@@ -537,7 +432,6 @@ public final class SystemUiHooks {
         keys.put("wifi_standard", PreferenceStore.KEY_STATUS_BAR_HIDE_WIFI_STANDARD);
         keys.put("stealth", PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH);
         keys.put("quiet_mode", PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH);
-        keys.put("battery", PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON);
         return Collections.unmodifiableMap(keys);
     }
 

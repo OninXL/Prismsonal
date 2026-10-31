@@ -144,11 +144,6 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_VOLUME, "隐藏静音/音量图标"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_DND, "隐藏勿扰图标"),
                 icon(PreferenceStore.KEY_STATUS_BAR_HIDE_STEALTH, "隐藏隐身模式图标"),
-                icon(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_ICON, "隐藏电池图标"),
-                battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT, "隐藏电量数字"),
-                battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK, "隐藏百分号"),
-                battery(PreferenceStore.KEY_STATUS_BAR_HIDE_BATTERY_CHARGING, "隐藏充电指示器"),
-                battery(PreferenceStore.KEY_STATUS_BAR_BATTERY_STYLE_ENABLED, "自定义电池文本样式"),
                 signalMode(),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED, "双排移动网络图标",
                         "systemui.statusbar.mobile-signal", "移动网络图标不支持"),
@@ -158,7 +153,6 @@ public final class RuntimeStatusDialog extends DialogFragment {
                         "systemui.statusbar.clock", "状态栏时钟自定义不支持"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED, "显示网速"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED, "显示电池信息"),
-                textIndicator(PreferenceStore.KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED, "显示设备温度"),
                 new Feature(PreferenceStore.KEY_NAVIGATION_CUSTOM_ENABLED, "自定义导航栏尺寸",
                         "systemui.navigation.size", "自定义导航栏不支持")
         };
@@ -167,11 +161,6 @@ public final class RuntimeStatusDialog extends DialogFragment {
     private static Feature icon(String key, String label) {
         return new Feature(key, label, "systemui.statusbar.icon-",
                 "状态栏图标隐藏不支持");
-    }
-
-    private static Feature battery(String key, String label) {
-        return new Feature(key, label, "systemui.statusbar.battery-meter",
-                "电池图标样式不支持");
     }
 
     private static Feature textIndicator(String key, String label) {

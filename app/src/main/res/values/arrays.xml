@@ -59,16 +59,6 @@
         <item>temperature</item>
         <item>current_power</item>
     </string-array>
-    <string-array name="device_temperature_contents">
-        <item>电池和 CPU 温度</item>
-        <item>仅电池温度</item>
-        <item>仅 CPU 温度</item>
-    </string-array>
-    <string-array name="device_temperature_content_values">
-        <item>both</item>
-        <item>battery</item>
-        <item>cpu</item>
-    </string-array>
     <string-array name="notification_icon_limits">
         <item>3 个</item>
         <item>5 个</item>

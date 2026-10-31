@@ -14,12 +14,16 @@ import com.oninxl.prismsonal.util.RemotePreferenceReader;
 
 import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /** 使用 MiuiClock 的精确更新时间回调，只修改资源名为 clock 的状态栏时钟。 */
 final class StatusBarClockController {
+    private static final int DEFAULT_TEXT_SIZE_SP = 12;
     private static final String[] CLOCK_CLASSES = {
             "com.android.systemui.statusbar.views.MiuiClock",
             "com.android.systemui.statusbar.views.MiuiStatusBarClock",
@@ -29,6 +33,8 @@ final class StatusBarClockController {
     private final ModuleEntry module;
     private final HookTemplate hooks;
     private final Set<String> observedFeatures;
+    private final Map<TextView, ClockTextStyle> baseTextStyles = Collections.synchronizedMap(
+            new WeakHashMap<>());
 
     StatusBarClockController(ModuleEntry module, HookTemplate hooks, Set<String> observedFeatures) {
         this.module = module;
@@ -62,6 +68,7 @@ final class StatusBarClockController {
         if (!"clock".equals(getResourceName(clock))) {
             return;
         }
+        ClockTextStyle baseStyle = baseTextStyles.computeIfAbsent(clock, ClockTextStyle::from);
         String pattern = RemotePreferenceReader.getString(module,
                 "systemui_statusbar_clock_format", "HH:mm");
         try {
@@ -71,10 +78,15 @@ final class StatusBarClockController {
             module.info("状态栏时钟格式无效：保留系统时钟文本");
             return;
         }
-        int size = RemotePreferenceReader.getInt(module, "systemui_statusbar_clock_text_size", 12);
-        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        int size = RemotePreferenceReader.getInt(module, "systemui_statusbar_clock_text_size",
+                DEFAULT_TEXT_SIZE_SP);
+        if (size == DEFAULT_TEXT_SIZE_SP) {
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseStyle.textSizePx);
+        } else {
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        }
         clock.setTypeface(RemotePreferenceReader.isEnabled(module, "systemui_statusbar_clock_bold")
-                ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                ? Typeface.create(baseStyle.typeface, Typeface.BOLD) : baseStyle.typeface);
         String align = RemotePreferenceReader.getString(module, "systemui_statusbar_clock_align", "start");
         clock.setGravity("center".equals(align) ? Gravity.CENTER
                 : "end".equals(align) ? Gravity.CENTER_VERTICAL | Gravity.END
@@ -109,6 +121,20 @@ final class StatusBarClockController {
             return view.getResources().getResourceEntryName(view.getId());
         } catch (Throwable ignored) {
             return "";
+        }
+    }
+
+    private static final class ClockTextStyle {
+        final float textSizePx;
+        final Typeface typeface;
+
+        ClockTextStyle(float textSizePx, Typeface typeface) {
+            this.textSizePx = textSizePx;
+            this.typeface = typeface == null ? Typeface.DEFAULT : typeface;
+        }
+
+        static ClockTextStyle from(TextView textView) {
+            return new ClockTextStyle(textView.getTextSize(), textView.getTypeface());
         }
     }
 }

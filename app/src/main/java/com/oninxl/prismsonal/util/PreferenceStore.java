@@ -85,10 +85,6 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_STEALTH
     };
 
-    public static final String KEY_STATUS_BAR_HIDE_BATTERY_ICON = "systemui_statusbar_hide_battery_icon";
-    public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT = "systemui_statusbar_hide_battery_percent";
-    public static final String KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK = "systemui_statusbar_hide_battery_percent_mark";
-    public static final String KEY_STATUS_BAR_HIDE_BATTERY_CHARGING = "systemui_statusbar_hide_battery_charging";
 
     public static final String KEY_STATUS_BAR_MOBILE_SIGNAL_MODE =
             "systemui_statusbar_mobile_signal_mode";
@@ -99,8 +95,6 @@ public final class PreferenceStore {
 
     public static final String KEY_STATUS_BAR_NETWORK_SPEED_ENABLED = "systemui_statusbar_network_speed_enabled";
     public static final String KEY_STATUS_BAR_BATTERY_INFO_ENABLED = "systemui_statusbar_battery_info_enabled";
-    public static final String KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED = "systemui_statusbar_device_temperature_enabled";
-    public static final String KEY_STATUS_BAR_BATTERY_STYLE_ENABLED = "systemui_statusbar_battery_style_enabled";
     public static final String KEY_NAVIGATION_CUSTOM_ENABLED = "navigation_custom_enabled";
 
     // 仅用于校验跨进程日志广播来源，不属于功能开关。
@@ -119,18 +113,12 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_VOLUME,
             KEY_STATUS_BAR_HIDE_DND,
             KEY_STATUS_BAR_HIDE_STEALTH,
-            KEY_STATUS_BAR_HIDE_BATTERY_ICON,
-            KEY_STATUS_BAR_HIDE_BATTERY_PERCENT,
-            KEY_STATUS_BAR_HIDE_BATTERY_PERCENT_MARK,
-            KEY_STATUS_BAR_HIDE_BATTERY_CHARGING,
             KEY_STATUS_BAR_MOBILE_SIGNAL_MODE,
             KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
             KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED,
             KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED,
             KEY_STATUS_BAR_NETWORK_SPEED_ENABLED,
             KEY_STATUS_BAR_BATTERY_INFO_ENABLED,
-            KEY_STATUS_BAR_DEVICE_TEMPERATURE_ENABLED,
-            KEY_STATUS_BAR_BATTERY_STYLE_ENABLED,
             KEY_NAVIGATION_CUSTOM_ENABLED
     };
 
@@ -158,7 +146,31 @@ public final class PreferenceStore {
             "systemui_statusbar_hide_roaming",
             "systemui_statusbar_hide_vowifi",
             "systemui_statusbar_hide_volte",
-            "systemui_statusbar_icon_wifi_mode"
+            "systemui_statusbar_icon_wifi_mode",
+            "systemui_statusbar_hide_battery_icon",
+            "systemui_statusbar_hide_battery_percent",
+            "systemui_statusbar_hide_battery_percent_mark",
+            "systemui_statusbar_hide_battery_charging",
+            "systemui_statusbar_battery_style_enabled",
+            "systemui_statusbar_battery_text_size",
+            "systemui_statusbar_battery_bold",
+            "systemui_statusbar_battery_left_margin",
+            "systemui_statusbar_battery_right_margin",
+            "systemui_statusbar_battery_vertical_offset",
+            "systemui_statusbar_device_temperature_enabled",
+            "systemui_statusbar_device_temperature_content",
+            "systemui_statusbar_device_temperature_hide_unit",
+            "systemui_statusbar_device_temperature_single_line",
+            "systemui_statusbar_device_temperature_reverse",
+            "systemui_statusbar_device_temperature_interval",
+            "systemui_statusbar_device_temperature_at_right",
+            "systemui_statusbar_device_temperature_text_size",
+            "systemui_statusbar_device_temperature_bold",
+            "systemui_statusbar_device_temperature_align",
+            "systemui_statusbar_device_temperature_fixed_width",
+            "systemui_statusbar_device_temperature_left_margin",
+            "systemui_statusbar_device_temperature_right_margin",
+            "systemui_statusbar_device_temperature_vertical_offset"
     };
 
     private PreferenceStore() {
@@ -266,6 +278,22 @@ public final class PreferenceStore {
             return;
         }
         local(context).edit().putString(key, value).commit();
+    }
+
+    /** 数值设置与开关使用同一存储和同步路径，避免滑块页面重建后回退到 XML 默认值。 */
+    public static int getIntValue(Context context, String key, int fallback) {
+        if (!isFeatureKey(key)) {
+            return fallback;
+        }
+        Object value = local(context).getAll().get(key);
+        return value instanceof Integer ? (Integer) value : fallback;
+    }
+
+    public static void setIntValue(Context context, String key, int value) {
+        if (!isFeatureKey(key)) {
+            return;
+        }
+        local(context).edit().putInt(key, value).commit();
     }
 
     public static void resetAllFeatures(Context context) {
