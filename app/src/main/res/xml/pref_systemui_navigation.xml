@@ -11,7 +11,7 @@
             android:key="navigation_custom_height_portrait"
             android:title="@string/navigation_height_portrait_title"
             android:defaultValue="100"
-            android:min="0"
+            app:min="0"
             android:max="200"
             app:seekBarIncrement="1"
             android:dependency="navigation_custom_enabled" />
@@ -19,7 +19,7 @@
             android:key="navigation_custom_height_landscape"
             android:title="@string/navigation_height_landscape_title"
             android:defaultValue="100"
-            android:min="0"
+            app:min="0"
             android:max="200"
             app:seekBarIncrement="1"
             android:dependency="navigation_custom_enabled" />
@@ -27,7 +27,7 @@
             android:key="navigation_custom_frame_height_portrait"
             android:title="@string/navigation_frame_height_portrait_title"
             android:defaultValue="100"
-            android:min="0"
+            app:min="0"
             android:max="200"
             app:seekBarIncrement="1"
             android:dependency="navigation_custom_enabled" />
@@ -35,7 +35,7 @@
             android:key="navigation_custom_frame_height_landscape"
             android:title="@string/navigation_frame_height_landscape_title"
             android:defaultValue="100"
-            android:min="0"
+            app:min="0"
             android:max="200"
             app:seekBarIncrement="1"
             android:dependency="navigation_custom_enabled" />

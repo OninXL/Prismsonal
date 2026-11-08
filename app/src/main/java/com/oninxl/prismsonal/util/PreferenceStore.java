@@ -1,6 +1,7 @@
 package com.oninxl.prismsonal.util;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.util.Base64;
 
@@ -14,6 +15,8 @@ public final class PreferenceStore {
     public static final String PREFERENCES_FILE = "prismsonal_preferences";
     /** LSPosed 服务侧配置组。Hook 进程只读取该组，设置页负责同步。 */
     public static final String REMOTE_PREFERENCES_FILE = PREFERENCES_FILE + "_remote";
+    public static final String ACTION_NETWORK_SPEED_SETTINGS_CHANGED =
+            MODULE_PACKAGE + ".action.NETWORK_SPEED_SETTINGS_CHANGED";
 
     // Android 17 SystemUI 的可逆功能。每个 key 都有明确、可观察的行为。
     public static final String KEY_LOCK_SCREEN_HIDE_CLOCK = "systemui_lockscreen_hide_clock";
@@ -187,6 +190,7 @@ public final class PreferenceStore {
             "systemui_statusbar_battery_info_at_right",
             "systemui_statusbar_network_speed_hide_unit",
             "systemui_statusbar_network_speed_clock_style",
+            "systemui_statusbar_network_speed_icon",
             "systemui_statusbar_battery_info_current_raw"
     };
 
@@ -302,6 +306,7 @@ public final class PreferenceStore {
         }
         // 调整图标后用户通常会立刻重启 SystemUI。同步提交可避免它读取到旧配置。
         local(context).edit().putBoolean(key, enabled).commit();
+        notifyNetworkSpeedSettingsChanged(context, key);
     }
 
     /** 列表类功能与开关共用同步写入，避免返回设置页时显示值落后于远程 Hook 配置。 */
@@ -310,6 +315,7 @@ public final class PreferenceStore {
             return;
         }
         local(context).edit().putString(key, value).commit();
+        notifyNetworkSpeedSettingsChanged(context, key);
     }
 
     public static String getStringValue(Context context, String key, String fallback) {
@@ -334,6 +340,14 @@ public final class PreferenceStore {
             return;
         }
         local(context).edit().putInt(key, value).commit();
+        notifyNetworkSpeedSettingsChanged(context, key);
+    }
+
+    private static void notifyNetworkSpeedSettingsChanged(Context context, String key) {
+        if (key.startsWith("systemui_statusbar_network_speed_")) {
+            context.getApplicationContext().sendBroadcast(new Intent(
+                    ACTION_NETWORK_SPEED_SETTINGS_CHANGED).setPackage("com.android.systemui"));
+        }
     }
 
     public static void resetAllFeatures(Context context) {

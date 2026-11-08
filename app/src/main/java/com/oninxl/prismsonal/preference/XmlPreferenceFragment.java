@@ -205,7 +205,7 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
             return 100;
         }
         if ("systemui_statusbar_network_speed_interval".equals(key)) {
-            return 4;
+            return 2;
         }
         if (key.contains("interval")) {
             return 2;

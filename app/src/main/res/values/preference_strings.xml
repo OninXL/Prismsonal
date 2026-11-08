@@ -47,7 +47,7 @@
     <string name="statusbar_mobile_title">移动网络</string>
     <string name="statusbar_mobile_summary">控制移动信号显示逻辑、双排信号图标和网络类型文本</string>
     <string name="statusbar_network_speed_title">网速指示器</string>
-    <string name="statusbar_network_speed_summary">独立采样流量并显示在状态栏</string>
+    <string name="statusbar_network_speed_summary">自定义系统网速图标的内容与样式</string>
     <string name="statusbar_battery_info_title">显示电池信息</string>
     <string name="statusbar_battery_info_summary">显示真实温度、电流和功率，参考 customiuizer 的信息组合</string>
 
@@ -88,6 +88,7 @@
     <string name="statusbar_mobile_custom_type_text_title">网络类型文本</string>
 
     <string name="statusbar_network_speed_enable_title">显示网速</string>
+    <string name="statusbar_network_speed_enable_summary">请先在手机系统设置中开启实时网速；更改开关后重启系统界面或手机</string>
     <string name="statusbar_network_speed_content_category">内容</string>
     <string name="statusbar_network_speed_mode_title">显示样式</string>
     <string name="statusbar_hide_unit_title">隐藏单位</string>
@@ -111,7 +112,6 @@
     <string name="statusbar_battery_info_content_title">显示内容</string>
     <string name="statusbar_battery_info_hide_unit_title">单位显示</string>
     <string name="statusbar_battery_info_positive_current_title">电流显示为正数</string>
-    <string name="statusbar_battery_info_current_raw_title">使用设备原始电流比例</string>
     <string name="statusbar_single_line_title">单排显示</string>
     <string name="statusbar_reverse_order_title">反转显示顺序</string>
     <string name="statusbar_battery_info_charging_only_title">仅在充电时显示</string>
@@ -120,6 +120,7 @@
 
 
     <string name="statusbar_place_right_title">显示在状态栏右侧</string>
+    <string name="statusbar_place_left_title">显示网速在状态栏左侧</string>
     <string name="statusbar_text_size_title">文本大小 (sp)</string>
     <string name="statusbar_bold_title">加粗文本</string>
     <string name="statusbar_align_title">对齐方式</string>
