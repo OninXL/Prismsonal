@@ -1,8 +1,10 @@
 package com.oninxl.prismsonal.hook;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.BlendModeColorFilter;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
@@ -10,11 +12,18 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Handler;
+import android.os.Looper;
 import android.telephony.SubscriptionManager;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import com.oninxl.prismsonal.ModuleEntry;
 import com.oninxl.prismsonal.util.PreferenceStore;
@@ -27,10 +36,12 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,6 +60,9 @@ final class MobileSignalController {
     private static final String[] MODERN_MOBILE_VIEW_CLASSES = {
             "com.android.systemui.statusbar.pipeline.mobile.ui.view.ModernStatusBarMobileView"
     };
+    private static final String MODERN_STATUS_BAR_VIEW =
+            "com.android.systemui.statusbar.pipeline.shared.ui.view.ModernStatusBarView";
+    private static final String DARK_ICON_DISPATCHER = "com.android.systemui.plugins.DarkIconDispatcher";
     private static final String[] MOBILE_SIGNAL_CONTROLLER_CLASSES = {
             "com.android.systemui.statusbar.connectivity.MobileSignalController"
     };
@@ -64,11 +78,31 @@ final class MobileSignalController {
     private final Map<ImageView, DualRowBinding> dualRows = Collections.synchronizedMap(
             new IdentityHashMap<>());
     private final Map<ImageView, Integer> sourceSubscriptions = Collections.synchronizedMap(
-            new IdentityHashMap<>());
+            new WeakHashMap<>());
     private final ThreadLocal<Boolean> applyingCombinedDrawable = new ThreadLocal<>();
+    private final ThreadLocal<Boolean> applyingVisibility = new ThreadLocal<>();
+    private final Map<View, RootBinding> visibilityBindings = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Map<View, Boolean> watchedSignalViews = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Map<Object, Set<ViewGroup>> tintFlowRoots = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Map<ViewGroup, TintState> tintStates = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Map<ImageView, TintState> nativeSignalTints = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Map<View, Integer> systemDarkColors = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable refreshRunnable = this::refreshDualRowsSafely;
 
     private volatile Context systemUiContext;
+    private volatile boolean wifiConnected;
+    private boolean networkCallbackRegistered;
+    private boolean constructBindHookInstalled;
+    private boolean visibilityHookInstalled;
     private volatile boolean unsupportedReported;
+    private boolean refreshFailureReported;
 
     MobileSignalController(ModuleEntry module, HookTemplate hooks, Set<String> observedFeatures) {
         this.module = module;
@@ -77,11 +111,47 @@ final class MobileSignalController {
     }
 
     void install(ClassLoader classLoader) {
-        // 开关关闭时也安装观察点，启用后下一次 SystemUI 刷新即可生效。
-        installMobileBinderHook(classLoader);
+        if (!dualRowEnabled() && !hideOnWifiEnabled()) return;
         installModernMobileConstructors(classLoader);
-        installLegacySignalLevelHook(classLoader);
-        installImageHooks();
+        if (dualRowEnabled()) installDarkColorHook(classLoader);
+        installMobileBinderHook(classLoader);
+        installVisibilityHook();
+        if (dualRowEnabled()) {
+            installLegacySignalLevelHook(classLoader);
+            installImageHooks();
+            installNativeSignalTintHook(classLoader);
+        }
+    }
+
+    /** Read the tint triple passed to the stock signal renderer, including shade icons. */
+    private void installNativeSignalTintHook(ClassLoader classLoader) {
+        List<Method> methods = SystemUiHooks.findDeclaredMethods(classLoader, MOBILE_BINDER_CLASSES,
+                "access$setImageResWithTintLight", method -> {
+                    Class<?>[] types = method.getParameterTypes();
+                    return types.length >= 3 && ImageView.class.isAssignableFrom(types[0]);
+                });
+        if (methods.isEmpty()) {
+            module.info("移动信号颜色：未找到原生信号着色入口，使用备用颜色来源");
+            return;
+        }
+        for (Method method : methods) {
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.native-tint."
+                    + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
+                Object result = chain.proceed();
+                if (chain.getArg(0) instanceof ImageView) {
+                    ImageView image = (ImageView) chain.getArg(0);
+                    int id = image.getResources().getIdentifier("mobile_signal", "id", "com.android.systemui");
+                    if (id != 0 && image.getId() == id) {
+                        TintState state = parseTintTriple(chain.getArg(2));
+                        if (state != null) {
+                            nativeSignalTints.put(image, state);
+                            image.post(this::refreshDualRowsAsync);
+                        }
+                    }
+                }
+                return result;
+            });
+        }
     }
 
     private void installMobileBinderHook(ClassLoader classLoader) {
@@ -89,7 +159,9 @@ final class MobileSignalController {
                 "bind", method -> method.getParameterCount() >= 3
                         && ViewGroup.class.isAssignableFrom(method.getParameterTypes()[0]));
         if (targets.isEmpty()) {
-            reportUnsupported("未找到 MiuiMobileIconBinder.bind(ViewGroup, ...)");
+            if (!constructBindHookInstalled) {
+                reportUnsupported("未找到 MiuiMobileIconBinder.bind(ViewGroup, ...)");
+            }
             return;
         }
         for (Method target : targets) {
@@ -98,7 +170,11 @@ final class MobileSignalController {
             hooks.interceptOnce(hookId, target, chain -> {
                 Object result = chain.proceed();
                 try {
-                    onMobileBound(chain.getArgs().toArray());
+                    Object[] arguments = chain.getArgs().toArray();
+                    onMobileBound(arguments);
+                    if (arguments.length > 0 && arguments[0] instanceof ViewGroup && result != null) {
+                        registerTintFlow((ViewGroup) arguments[0], result);
+                    }
                 } catch (Throwable throwable) {
                     reportUnsupported("移动网络绑定参数不兼容: "
                             + throwable.getClass().getSimpleName());
@@ -109,6 +185,42 @@ final class MobileSignalController {
     }
 
     private void installModernMobileConstructors(ClassLoader classLoader) {
+        List<Method> bindMethods = SystemUiHooks.findDeclaredMethods(classLoader,
+                MODERN_MOBILE_VIEW_CLASSES, "constructAndBind",
+                method -> ViewGroup.class.isAssignableFrom(method.getReturnType()));
+        for (Method method : bindMethods) {
+            constructBindHookInstalled |= hooks.interceptOnce("systemui.statusbar.mobile-signal.construct-bind."
+                    + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
+                Object result = chain.proceed();
+                if (result instanceof ViewGroup) {
+                    ViewGroup root = (ViewGroup) result;
+                    root.post(() -> trackRootFromView(root));
+                }
+                return result;
+            });
+        }
+        for (Method method : SystemUiHooks.findDeclaredMethods(classLoader,
+                MODERN_MOBILE_VIEW_CLASSES, "setVisibleState", target -> target.getParameterCount() > 0)) {
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.visible-state."
+                    + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
+                Object result = chain.proceed();
+                if (chain.getThisObject() instanceof View) {
+                    ((View) chain.getThisObject()).post(this::refreshDualRowsAsync);
+                }
+                return result;
+            });
+        }
+        for (String name : new String[]{"onDarkChanged", "onLightDarkTintChanged", "onDarkChangedWithContrast"}) {
+            for (Method method : SystemUiHooks.findDeclaredMethods(classLoader,
+                    MODERN_MOBILE_VIEW_CLASSES, name, ignored -> true)) {
+                hooks.interceptOnce("systemui.statusbar.mobile-signal.dark-state."
+                        + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
+                    Object result = chain.proceed();
+                    refreshDualRowsAsync();
+                    return result;
+                });
+            }
+        }
         List<Constructor<?>> constructors = SystemUiHooks.findDeclaredConstructors(classLoader,
                 MODERN_MOBILE_VIEW_CLASSES);
         for (Constructor<?> constructor : constructors) {
@@ -123,6 +235,85 @@ final class MobileSignalController {
                 }
                 return result;
             });
+        }
+    }
+
+    /** ModernStatusBarMobileView inherits this callback from ModernStatusBarView. */
+    private void installDarkColorHook(ClassLoader classLoader) {
+        final Method inAreas;
+        final Method getTint;
+        try {
+            Class<?> dispatcher = Class.forName(DARK_ICON_DISPATCHER, false, classLoader);
+            inAreas = dispatcher.getMethod("isInAreas", Collection.class, View.class);
+            getTint = dispatcher.getMethod("getTint", Collection.class, View.class, int.class);
+        } catch (Throwable throwable) {
+            module.info("移动信号颜色：系统暗色区域接口不可用，继续使用图标及状态栏颜色");
+            return;
+        }
+        List<Method> methods = SystemUiHooks.findDeclaredMethods(classLoader,
+                new String[]{MODERN_STATUS_BAR_VIEW}, "onDarkChanged", method -> {
+                    Class<?>[] types = method.getParameterTypes();
+                    return types.length == 6 && Collection.class.isAssignableFrom(types[0])
+                            && types[1] == float.class && types[2] == int.class
+                            && types[3] == int.class && types[4] == int.class
+                            && types[5] == boolean.class;
+                });
+        for (Method method : methods) {
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.system-dark."
+                    + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
+                Object result = chain.proceed();
+                Object target = chain.getThisObject();
+                if (!(target instanceof ViewGroup)) return result;
+                ViewGroup view = (ViewGroup) target;
+                View signal = findNamedView(view, "mobile_signal");
+                if (!(signal instanceof ImageView)) return result;
+                try {
+                    Object areas = chain.getArg(0);
+                    float intensity = (Float) chain.getArg(1);
+                    int tint = (Integer) chain.getArg(2);
+                    int lightColor = (Integer) chain.getArg(3);
+                    int darkColor = (Integer) chain.getArg(4);
+                    boolean useTint = (Boolean) chain.getArg(5);
+                    int color = useTint ? (Integer) getTint.invoke(null, areas, signal, tint)
+                            : (Boolean) inAreas.invoke(null, areas, signal) && intensity > 0f
+                            ? darkColor : lightColor;
+                    systemDarkColors.put(view, color);
+                    refreshDualRowsAsync();
+                } catch (Throwable throwable) {
+                    reportRefreshFailure(throwable);
+                }
+                return result;
+            });
+        }
+    }
+
+    private void installVisibilityHook() {
+        try {
+            Method method = View.class.getMethod("setVisibility", int.class);
+            visibilityHookInstalled = hooks.interceptOnce("systemui.statusbar.mobile-signal.visibility", method, chain -> {
+                if (!(chain.getThisObject() instanceof View)
+                        || Boolean.TRUE.equals(applyingVisibility.get())) return chain.proceed();
+                View view = (View) chain.getThisObject();
+                RootBinding binding = visibilityBindings.get(view);
+                if (!(chain.getArg(0) instanceof Integer)) return chain.proceed();
+                if (binding == null) {
+                    boolean changed = watchedSignalViews.containsKey(view)
+                            && view.getVisibility() != (Integer) chain.getArg(0);
+                    Object result = chain.proceed();
+                    if (changed) refreshDualRowsAsync();
+                    return result;
+                }
+                int nextVisibility = (Integer) chain.getArg(0);
+                boolean changed = binding.systemVisibility != nextVisibility;
+                binding.systemVisibility = nextVisibility;
+                Object result = binding.hideForWifi || binding.hideForDual
+                        ? chain.proceed(new Object[]{View.GONE}) : chain.proceed();
+                if (changed) refreshDualRowsAsync();
+                return result;
+            });
+            if (!visibilityHookInstalled) reportUnsupported("无法安装移动信号可见性 Hook");
+        } catch (Throwable throwable) {
+            module.error("移动信号可见性挂接失败", throwable);
         }
     }
 
@@ -149,8 +340,12 @@ final class MobileSignalController {
                         Object result = chain.proceed();
                         if (chain.getThisObject() instanceof ImageView
                                 && chain.getArg(0) instanceof Integer) {
-                            onImageResourceChanged((ImageView) chain.getThisObject(),
-                                    (Integer) chain.getArg(0));
+                            try {
+                                onImageResourceChanged((ImageView) chain.getThisObject(),
+                                        (Integer) chain.getArg(0));
+                            } catch (Throwable throwable) {
+                                reportRefreshFailure(throwable);
+                            }
                         }
                         return result;
                     });
@@ -164,13 +359,148 @@ final class MobileSignalController {
                         Object result = chain.proceed();
                         if (!Boolean.TRUE.equals(applyingCombinedDrawable.get())
                                 && chain.getThisObject() instanceof ImageView) {
-                            onImageDrawableChanged((ImageView) chain.getThisObject(),
-                                    (Drawable) chain.getArg(0));
+                            try {
+                                onImageDrawableChanged((ImageView) chain.getThisObject(),
+                                        (Drawable) chain.getArg(0));
+                            } catch (Throwable throwable) {
+                                reportRefreshFailure(throwable);
+                            }
                         }
                         return result;
                     });
         } catch (Throwable throwable) {
             reportUnsupported("无法监听 ImageView.setImageDrawable");
+        }
+        try {
+            Method setImageTintList = ImageView.class.getMethod("setImageTintList", ColorStateList.class);
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.image-tint-list", setImageTintList,
+                    chain -> {
+                        Object result = chain.proceed();
+                        if (chain.getThisObject() instanceof ImageView
+                                && subscriptionForSource((ImageView) chain.getThisObject()) != null) {
+                            refreshDualRowsAsync();
+                        }
+                        return result;
+                    });
+        } catch (Throwable throwable) {
+            reportUnsupported("无法监听移动信号图标颜色更新");
+        }
+        for (Method method : ImageView.class.getMethods()) {
+            if (!"setColorFilter".equals(method.getName()) || method.getParameterCount() == 0) continue;
+            hooks.interceptOnce("systemui.statusbar.mobile-signal.color-filter."
+                    + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
+                Object result = chain.proceed();
+                if (chain.getThisObject() instanceof ImageView
+                        && subscriptionForSource((ImageView) chain.getThisObject()) != null) {
+                    refreshDualRowsAsync();
+                }
+                return result;
+            });
+        }
+    }
+
+    private void registerTintFlow(ViewGroup root, Object binding) {
+        Class<?> current = binding.getClass();
+        while (current != null && current != Object.class) {
+            for (Field field : current.getDeclaredFields()) {
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(binding);
+                    if (value == null || !value.getClass().getSimpleName().contains("StateFlow")) continue;
+                    TintState initial = readTintState(value);
+                    if (initial == null) continue;
+                    synchronized (tintFlowRoots) {
+                        Set<ViewGroup> roots = tintFlowRoots.computeIfAbsent(value,
+                                ignored -> Collections.newSetFromMap(new WeakHashMap<>()));
+                        roots.add(root);
+                    }
+                    tintStates.put(root, initial);
+                    applyTintStateToSurface(root, initial);
+                    hookTintFlowUpdates(value.getClass());
+                    refreshDualRowsAsync();
+                    return;
+                } catch (Throwable ignored) {
+                    // A binding can contain inaccessible implementation fields; inspect the rest.
+                }
+            }
+            current = current.getSuperclass();
+        }
+    }
+
+    private void hookTintFlowUpdates(Class<?> flowClass) {
+        Class<?> current = flowClass;
+        while (current != null && current != Object.class) {
+            for (Method method : current.getDeclaredMethods()) {
+                String name = method.getName();
+                if (!("setValue".equals(name) || "updateState".equals(name)
+                        || "compareAndSet".equals(name)) || method.getParameterCount() < 1) continue;
+                String id = "systemui.statusbar.mobile-signal.tint-flow."
+                        + Integer.toHexString(method.toGenericString().hashCode());
+                hooks.interceptOnce(id, method, chain -> {
+                    Object result = chain.proceed();
+                    updateTintFlow(chain.getThisObject());
+                    return result;
+                });
+            }
+            current = current.getSuperclass();
+        }
+    }
+
+    private void updateTintFlow(Object flow) {
+        TintState state = readTintState(flow);
+        if (state == null) return;
+        Set<ViewGroup> roots;
+        synchronized (tintFlowRoots) {
+            Set<ViewGroup> registered = tintFlowRoots.get(flow);
+            roots = registered == null ? Collections.emptySet() : new java.util.HashSet<>(registered);
+        }
+        for (ViewGroup root : roots) {
+            if (root != null) {
+                tintStates.put(root, state);
+                applyTintStateToSurface(root, state);
+            }
+        }
+        if (!roots.isEmpty()) refreshDualRowsAsync();
+    }
+
+    private void applyTintStateToSurface(ViewGroup source, TintState state) {
+        for (RootBinding binding : rootSnapshot()) {
+            ViewGroup root = binding.root.get();
+            if (root != null && isSameSurface(source, root)) tintStates.put(root, state);
+        }
+    }
+
+    private TintState findTintStateForSurface(View root) {
+        synchronized (tintStates) {
+            for (Map.Entry<ViewGroup, TintState> entry : tintStates.entrySet()) {
+                if (entry.getKey() != null && isSameSurface(root, entry.getKey())) return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private static TintState readTintState(Object flow) {
+        try {
+            Object triple = flow.getClass().getMethod("getValue").invoke(flow);
+            return parseTintTriple(triple);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static TintState parseTintTriple(Object triple) {
+        try {
+            if (triple == null || !triple.getClass().getSimpleName().contains("Triple")) return null;
+            Class<?> type = triple.getClass();
+            Object useTint = type.getMethod("getFirst").invoke(triple);
+            Object light = type.getMethod("getSecond").invoke(triple);
+            Object color = type.getMethod("getThird").invoke(triple);
+            if (!(useTint instanceof Boolean) || !(light instanceof Boolean)
+                    || (color != null && !(color instanceof Number))) return null;
+            return new TintState((Boolean) useTint, (Boolean) light,
+                    color instanceof Number ? ((Number) color).intValue() : 0);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -179,26 +509,28 @@ final class MobileSignalController {
             return;
         }
         ViewGroup root = (ViewGroup) arguments[0];
-        Context context = root.getContext();
-        if (context != null) {
-            systemUiContext = context.getApplicationContext();
-            if (systemUiContext == null) {
-                systemUiContext = context;
-            }
-        }
         int subId = resolveSubId(root, arguments);
         if (subId == INVALID_SUBSCRIPTION_ID) {
             reportUnsupported("无法读取移动网络订阅 ID");
             return;
         }
-        trackRoot(subId, root);
+        root.post(() -> trackRootSafely(subId, root));
     }
 
     private void trackRootFromView(ViewGroup root) {
         int subId = firstValidSubId(getIntField(root, "subId"),
-                getIntField(root, "subscriptionId"), getIntField(root, "mSubId"));
+                getIntField(root, "subscriptionId"), getIntField(root, "mSubId"),
+                invokeIntMethod(root, "getSubId"), invokeIntMethod(root, "getSubscriptionId"));
         if (subId != INVALID_SUBSCRIPTION_ID) {
+            trackRootSafely(subId, root);
+        }
+    }
+
+    private void trackRootSafely(int subId, ViewGroup root) {
+        try {
             trackRoot(subId, root);
+        } catch (Throwable throwable) {
+            reportRefreshFailure(throwable);
         }
     }
 
@@ -225,6 +557,9 @@ final class MobileSignalController {
             if (candidate != INVALID_SUBSCRIPTION_ID) {
                 return candidate;
             }
+            Object common = getFieldValue(argument, "commonImpl");
+            candidate = firstValidSubId(invokeIntMethod(common, "getSubscriptionId"));
+            if (candidate != INVALID_SUBSCRIPTION_ID) return candidate;
         }
         return INVALID_SUBSCRIPTION_ID;
     }
@@ -239,16 +574,99 @@ final class MobileSignalController {
     }
 
     private void trackRoot(int subId, ViewGroup root) {
+        Context context = root.getContext();
+        if (context != null && systemUiContext == null) {
+            systemUiContext = context.getApplicationContext();
+            if (systemUiContext == null) systemUiContext = context;
+        }
+        TintState existingTint = findTintStateForSurface(root);
+        if (existingTint != null) tintStates.put(root, existingTint);
+        if (hideOnWifiEnabled()) registerNetworkCallback();
         synchronized (boundRoots) {
-            for (RootBinding binding : boundRoots) {
-                if (binding.subId == subId && binding.root.get() == root) {
+            for (int i = boundRoots.size() - 1; i >= 0; i--) {
+                RootBinding old = boundRoots.get(i);
+                if (old.root.get() != root) continue;
+                if (old.subId == subId) {
+                    if (old.mobileType == null || old.mobileType.get() != findNamedView(root, "mobile_type")) {
+                        applyMobileTypeScale(root, old);
+                    }
                     refreshDualRowsAsync();
                     return;
                 }
+                old.hideForWifi = false;
+                old.hideForDual = false;
+                applyRootVisibility(old, root);
+                if (old.attachListener != null) root.removeOnAttachStateChangeListener(old.attachListener);
+                visibilityBindings.remove(root);
+                boundRoots.remove(i);
+                List<DualRowBinding> stale;
+                synchronized (dualRows) {
+                    stale = new ArrayList<>(dualRows.values());
+                }
+                for (DualRowBinding row : stale) {
+                    if (row.primaryRoot == root || row.secondaryRoot == root) restoreDualRow(row);
+                }
             }
-            boundRoots.add(new RootBinding(subId, root));
+            RootBinding binding = new RootBinding(subId, root);
+            boundRoots.add(binding);
+            visibilityBindings.put(root, binding);
+            applyMobileTypeScale(root, binding);
+            binding.attachListener = new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View view) {
+                    refreshDualRowsAsync();
+                }
+                @Override public void onViewDetachedFromWindow(View view) {
+                    refreshDualRowsAsync();
+                }
+            };
+            root.addOnAttachStateChangeListener(binding.attachListener);
+            View signal = findNamedView(root, "mobile_signal");
+            if (dualRowEnabled() && signal instanceof ImageView) {
+                ImageView image = (ImageView) signal;
+                sourceSubscriptions.put(image, subId);
+                watchedSignalViews.put(image, Boolean.TRUE);
+                for (String name : new String[]{"mobile_group", "mobile_signal_container"}) {
+                    View child = findNamedView(root, name);
+                    if (child != null) watchedSignalViews.put(child, Boolean.TRUE);
+                }
+                refreshInitialSignalLevel(image, subId);
+            }
         }
         refreshDualRowsAsync();
+    }
+
+    // These calls run inside SystemUI, which owns the network/phone permissions.
+    @SuppressLint("MissingPermission")
+    private void registerNetworkCallback() {
+        if (networkCallbackRegistered || systemUiContext == null) return;
+        try {
+            ConnectivityManager manager = systemUiContext.getSystemService(ConnectivityManager.class);
+            if (manager == null) return;
+            manager.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network network) { updateWifiState(); }
+                @Override public void onLost(Network network) { updateWifiState(); }
+                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    updateWifiState();
+                }
+            });
+            networkCallbackRegistered = true;
+            updateWifiState();
+        } catch (Throwable throwable) {
+            module.error("移动信号 Wi-Fi 状态监听失败", throwable);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void updateWifiState() {
+        try {
+            ConnectivityManager manager = systemUiContext.getSystemService(ConnectivityManager.class);
+            Network network = manager == null ? null : manager.getActiveNetwork();
+            NetworkCapabilities capabilities = network == null ? null : manager.getNetworkCapabilities(network);
+            wifiConnected = capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+            refreshDualRowsAsync();
+        } catch (Throwable throwable) {
+            module.error("读取移动信号 Wi-Fi 状态失败", throwable);
+        }
     }
 
     private void updateLegacySignalLevel(Object controller) {
@@ -295,7 +713,8 @@ final class MobileSignalController {
         rememberStockDrawable(source, drawable);
         if (drawable != null && !(drawable instanceof DualSignalDrawable)) {
             int level = drawable.getLevel();
-            if (level >= 0 && level <= 5) {
+            // Static drawable resources typically report zero regardless of signal.
+            if (level > 0 && level <= 5) {
                 signalLevels.put(subId, normalizeSignalLevel(level));
             }
         }
@@ -347,51 +766,119 @@ final class MobileSignalController {
     }
 
     private void refreshDualRowsAsync() {
-        for (RootBinding binding : rootSnapshot()) {
-            ViewGroup root = binding.root.get();
-            if (root != null) {
-                root.post(this::refreshDualRows);
-                return;
-            }
+        mainHandler.removeCallbacks(refreshRunnable);
+        mainHandler.post(refreshRunnable);
+    }
+
+    private void refreshDualRowsSafely() {
+        try {
+            refreshDualRows();
+        } catch (Throwable throwable) {
+            reportRefreshFailure(throwable);
+        }
+    }
+
+    private void reportRefreshFailure(Throwable throwable) {
+        if (!refreshFailureReported) {
+            refreshFailureReported = true;
+            module.error("移动信号刷新失败", throwable);
         }
     }
 
     private void refreshDualRows() {
-        if (!dualRowEnabled() || isSingleSim()) {
-            restoreAllDualRows();
-            return;
-        }
+        if (!visibilityHookInstalled) return;
         List<RootBinding> roots = rootSnapshot();
-        roots.sort(Comparator.comparingInt(binding -> subscriptionOrder(binding.subId)));
-        int primarySubId = primarySubscriptionId(roots);
-        for (RootBinding primary : roots) {
-            ViewGroup primaryRoot = primary.root.get();
-            if (primaryRoot == null || primary.subId != primarySubId) {
-                continue;
+        List<DualRowBinding> existing;
+        synchronized (dualRows) {
+            existing = new ArrayList<>(dualRows.values());
+        }
+        for (DualRowBinding binding : existing) {
+            if (!dualRowEnabled() || !isSameSurface(binding.primaryRoot, binding.secondaryRoot)) {
+                restoreDualRow(binding);
             }
-            for (RootBinding secondary : roots) {
-                ViewGroup secondaryRoot = secondary.root.get();
-                if (secondaryRoot == null || secondary.subId == primary.subId
-                        || subscriptionOrder(secondary.subId) <= subscriptionOrder(primary.subId)
-                        || !isSameSurface(primaryRoot, secondaryRoot)) {
-                    continue;
+        }
+        for (RootBinding binding : roots) {
+            binding.hideForDual = false;
+            binding.hideForWifi = hideOnWifiEnabled() && wifiConnected;
+        }
+        roots.sort(Comparator.comparingInt(binding -> subscriptionOrder(binding.subId)));
+        if (dualRowEnabled() && !isSingleSim()) {
+            Set<View> paired = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (RootBinding primary : roots) {
+                ViewGroup primaryRoot = primary.root.get();
+                if (primaryRoot == null || !primaryRoot.isAttachedToWindow()
+                        || paired.contains(primaryRoot)) continue;
+                for (RootBinding secondary : roots) {
+                    ViewGroup secondaryRoot = secondary.root.get();
+                    if (secondaryRoot == null || !secondaryRoot.isAttachedToWindow()
+                            || paired.contains(secondaryRoot)
+                            || secondary.subId == primary.subId
+                            || subscriptionOrder(secondary.subId) <= subscriptionOrder(primary.subId)
+                            || !isSameSurface(primaryRoot, secondaryRoot)) continue;
+                    boolean primaryVisible = isSystemVisible(primaryRoot, primary);
+                    boolean secondaryVisible = isSystemVisible(secondaryRoot, secondary);
+                    if (!primaryVisible && !secondaryVisible) {
+                        restoreRowsFor(primaryRoot, secondaryRoot);
+                        break;
+                    }
+                    boolean useSecondary = !primaryVisible;
+                    RootBinding host = useSecondary ? secondary : primary;
+                    RootBinding hidden = useSecondary ? primary : secondary;
+                    ViewGroup hostRoot = useSecondary ? secondaryRoot : primaryRoot;
+                    ViewGroup hiddenRoot = useSecondary ? primaryRoot : secondaryRoot;
+                    if (attachDualRow(host.subId, hostRoot, hidden.subId, hiddenRoot)) {
+                        hidden.hideForDual = true;
+                        paired.add(primaryRoot);
+                        paired.add(secondaryRoot);
+                        reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
+                                "双排移动网络图标已渲染");
+                        break;
+                    }
                 }
-                if (attachDualRow(primary.subId, primaryRoot, secondary.subId, secondaryRoot)) {
-                    reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
-                            "双排移动网络图标已渲染");
-                    return;
+            }
+        } else {
+            restoreAllDualRows();
+        }
+        for (RootBinding binding : roots) {
+            ViewGroup root = binding.root.get();
+            if (root != null && root.isAttachedToWindow()) {
+                applyRootVisibility(binding, root);
+                if (hideOnWifiEnabled()) {
+                    reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE,
+                            "移动信号 Wi-Fi 显示逻辑已应用");
                 }
             }
         }
     }
 
-    private int primarySubscriptionId(List<RootBinding> roots) {
-        for (RootBinding binding : roots) {
-            if (slotIndex(binding.subId) == 0) {
-                return binding.subId;
-            }
+    private void applyRootVisibility(RootBinding binding, View root) {
+        int target = binding.hideForWifi || binding.hideForDual ? View.GONE : binding.systemVisibility;
+        if (root.getVisibility() == target) return;
+        applyingVisibility.set(Boolean.TRUE);
+        try {
+            root.setVisibility(target);
+        } finally {
+            applyingVisibility.remove();
         }
-        return roots.isEmpty() ? INVALID_SUBSCRIPTION_ID : roots.get(0).subId;
+    }
+
+    private static boolean isSystemVisible(ViewGroup root, RootBinding binding) {
+        if (binding.systemVisibility != View.VISIBLE) return false;
+        View signal = findNamedView(root, "mobile_signal");
+        if (signal == null) return false;
+        View current = signal;
+        while (current != root) {
+            if (current.getVisibility() != View.VISIBLE) return false;
+            ViewParent parent = current.getParent();
+            if (!(parent instanceof View)) return false;
+            current = (View) parent;
+        }
+        return true;
+    }
+
+    private boolean hideOnWifiEnabled() {
+        return "1".equals(RemotePreferenceReader.getString(module,
+                PreferenceStore.KEY_STATUS_BAR_MOBILE_SIGNAL_MODE, "0"));
     }
 
     private int subscriptionOrder(int subId) {
@@ -401,7 +888,45 @@ final class MobileSignalController {
     }
 
     private static boolean isSameSurface(View first, View second) {
+        View firstContainer = iconContainer(first);
+        View secondContainer = iconContainer(second);
+        if (firstContainer != null && secondContainer != null) return firstContainer == secondContainer;
         return first.getRootView() == second.getRootView();
+    }
+
+    private static View iconContainer(View view) {
+        ViewParent parent = view.getParent();
+        while (parent instanceof View) {
+            View current = (View) parent;
+            String name = current.getClass().getSimpleName();
+            if (name.contains("StatusIconContainer") || name.contains("StatusBarIconContainer")) return current;
+            parent = current.getParent();
+        }
+        return null;
+    }
+
+    private void applyMobileTypeScale(ViewGroup root, RootBinding binding) {
+        if (!dualRowEnabled()) return;
+        View type = findNamedView(root, "mobile_type");
+        if (type == null) return;
+        binding.mobileType = new WeakReference<>(type);
+        binding.originalTypeScaleX = type.getScaleX();
+        binding.originalTypeScaleY = type.getScaleY();
+        type.setScaleX(0.86f);
+        type.setScaleY(0.86f);
+    }
+
+    private void restoreRowsFor(View first, View second) {
+        List<DualRowBinding> bindings;
+        synchronized (dualRows) {
+            bindings = new ArrayList<>(dualRows.values());
+        }
+        for (DualRowBinding binding : bindings) {
+            if ((binding.primaryRoot == first && binding.secondaryRoot == second)
+                    || (binding.primaryRoot == second && binding.secondaryRoot == first)) {
+                restoreDualRow(binding);
+            }
+        }
     }
 
     private boolean attachDualRow(int primarySubId, ViewGroup primaryRoot, int secondarySubId,
@@ -414,6 +939,11 @@ final class MobileSignalController {
         }
         ImageView primarySignal = (ImageView) primaryView;
         ImageView secondarySignal = (ImageView) secondaryView;
+        DualRowBinding reversed;
+        synchronized (dualRows) {
+            reversed = dualRows.get(secondarySignal);
+        }
+        if (reversed != null && reversed.secondarySignal == primarySignal) restoreDualRow(reversed);
         DualRowBinding existing;
         synchronized (dualRows) {
             existing = dualRows.get(primarySignal);
@@ -426,7 +956,7 @@ final class MobileSignalController {
             restoreDualRow(existing);
         }
 
-        DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, secondaryRoot,
+        DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, primaryRoot, secondaryRoot,
                 primarySignal, secondarySignal, new DualSignalDrawable(primarySignal),
                 primarySignal.getDrawable());
         synchronized (dualRows) {
@@ -438,21 +968,22 @@ final class MobileSignalController {
         }
         refreshInitialSignalLevel(primarySignal, primarySubId);
         refreshInitialSignalLevel(secondarySignal, secondarySubId);
-        primarySignal.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+        binding.listener = new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
-                if (!primarySignal.isAttachedToWindow() || !dualRowEnabled()) {
-                    ViewTreeObserver observer = primarySignal.getViewTreeObserver();
-                    if (observer.isAlive()) {
-                        observer.removeOnPreDrawListener(this);
+                try {
+                    if (!primarySignal.isAttachedToWindow() || !dualRowEnabled()) {
+                        restoreDualRow(binding);
+                        return true;
                     }
-                    restoreDualRow(binding);
-                    return true;
+                    syncDualRow(binding);
+                } catch (Throwable throwable) {
+                    reportRefreshFailure(throwable);
                 }
-                syncDualRow(binding);
                 return true;
             }
-        });
+        };
+        primarySignal.getViewTreeObserver().addOnPreDrawListener(binding.listener);
         syncDualRow(binding);
         return true;
     }
@@ -462,14 +993,25 @@ final class MobileSignalController {
             restoreDualRow(binding);
             return;
         }
-        binding.secondaryRoot.setVisibility(View.GONE);
-        binding.drawable.update(signalLevel(binding.primarySubId, binding.primarySignal),
-                signalLevel(binding.secondarySubId, binding.secondarySignal),
-                resolveTint(binding.primarySignal));
+        int primaryLevel = signalLevel(binding.primarySubId, binding.primarySignal);
+        int secondaryLevel = signalLevel(binding.secondarySubId, binding.secondarySignal);
+        boolean reversed = subscriptionOrder(binding.primarySubId) > subscriptionOrder(binding.secondarySubId);
+        // Control center has its own icon group and date, separate from the status bar clock.
+        boolean controlCenter = isControlCenter(binding.primarySignal);
+        Integer clockColor = controlCenter ? controlCenterDateColor(binding.primarySignal)
+                : clockColor(binding.primarySignal);
+        if (clockColor == null && controlCenter) clockColor = networkSpeedColor(binding.primarySignal);
+        if (clockColor == null) clockColor = systemColor(binding.primarySignal);
+        if (clockColor == null) clockColor = nativeSignalColor(binding.primarySignal);
+        if (clockColor == null && !controlCenter) clockColor = networkSpeedColor(binding.primarySignal);
+        binding.drawable.update(reversed ? secondaryLevel : primaryLevel,
+                reversed ? primaryLevel : secondaryLevel,
+                clockColor != null ? clockColor : resolveTint(binding), clockColor != null);
         applyingCombinedDrawable.set(Boolean.TRUE);
         try {
-            binding.primarySignal.setImageDrawable(binding.drawable);
-            binding.primarySignal.setVisibility(View.VISIBLE);
+            if (binding.primarySignal.getDrawable() != binding.drawable) {
+                binding.primarySignal.setImageDrawable(binding.drawable);
+            }
         } finally {
             applyingCombinedDrawable.remove();
         }
@@ -488,12 +1030,12 @@ final class MobileSignalController {
         Integer resourceId = getIntField(source, "mResource");
         Integer resourceLevel = resourceId == null ? null : levelFromResource(source, resourceId);
         if (resourceLevel != null) {
-            signalLevels.put(subId, resourceLevel);
+            signalLevels.putIfAbsent(subId, resourceLevel);
             return;
         }
         Drawable drawable = source.getDrawable();
-        if (drawable != null) {
-            signalLevels.put(subId, normalizeSignalLevel(drawable.getLevel()));
+        if (drawable != null && drawable.getLevel() > 0) {
+            signalLevels.putIfAbsent(subId, normalizeSignalLevel(drawable.getLevel()));
         }
     }
 
@@ -511,12 +1053,14 @@ final class MobileSignalController {
         synchronized (dualRows) {
             dualRows.remove(binding.primarySignal);
         }
-        synchronized (sourceSubscriptions) {
-            sourceSubscriptions.remove(binding.primarySignal);
-            sourceSubscriptions.remove(binding.secondarySignal);
+        ViewTreeObserver observer = binding.primarySignal.getViewTreeObserver();
+        if (observer.isAlive() && binding.listener != null) observer.removeOnPreDrawListener(binding.listener);
+        RootBinding secondary = visibilityBindings.get(binding.secondaryRoot);
+        if (secondary != null) {
+            secondary.hideForDual = false;
+            applyRootVisibility(secondary, binding.secondaryRoot);
         }
-        binding.secondaryRoot.setVisibility(View.VISIBLE);
-        if (binding.primaryStockDrawable != null) {
+        if (binding.primarySignal.getDrawable() == binding.drawable) {
             applyingCombinedDrawable.set(Boolean.TRUE);
             try {
                 binding.primarySignal.setImageDrawable(binding.primaryStockDrawable);
@@ -546,21 +1090,22 @@ final class MobileSignalController {
                 PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED);
     }
 
+    @SuppressLint("MissingPermission")
     private boolean isSingleSim() {
-        Set<Integer> subIds = ConcurrentHashMap.newKeySet();
-        for (RootBinding binding : rootSnapshot()) {
-            subIds.add(binding.subId);
-        }
-        if (subIds.size() > 1) {
-            return false;
-        }
         try {
             SubscriptionManager manager = systemUiContext == null ? null
                     : systemUiContext.getSystemService(SubscriptionManager.class);
-            return manager == null || manager.getActiveSubscriptionInfoCount() <= 1;
+            int count = manager == null ? 0 : manager.getActiveSubscriptionInfoCount();
+            if (count > 0) return count <= 1;
         } catch (Throwable ignored) {
-            return true;
+            // Fall back to the attached views if subscription information is unavailable.
         }
+        Set<Integer> subIds = ConcurrentHashMap.newKeySet();
+        for (RootBinding binding : rootSnapshot()) {
+            View root = binding.root.get();
+            if (root != null && root.isAttachedToWindow()) subIds.add(binding.subId);
+        }
+        return subIds.size() <= 1;
     }
 
     private static int slotIndex(int subId) {
@@ -578,8 +1123,90 @@ final class MobileSignalController {
 
     private static int resolveTint(ImageView source) {
         ColorStateList tint = source.getImageTintList();
-        return tint == null ? Color.WHITE
-                : tint.getColorForState(source.getDrawableState(), tint.getDefaultColor());
+        if (tint != null) return tint.getColorForState(source.getDrawableState(), tint.getDefaultColor());
+        ColorFilter filter = source.getColorFilter();
+        if (filter instanceof BlendModeColorFilter) return ((BlendModeColorFilter) filter).getColor();
+        Integer filteredColor = getIntField(filter, "mColor");
+        if (filteredColor != null) return filteredColor;
+        View clock = findNamedView(source.getRootView(), "clock");
+        return clock instanceof TextView ? ((TextView) clock).getCurrentTextColor() : Color.WHITE;
+    }
+
+    /** The battery/temperature indicator uses this same live status-bar clock color. */
+    private static Integer clockColor(View view) {
+        View root = view.getRootView();
+        View clock = root == null ? null : findNamedView(root, "clock");
+        return clock instanceof TextView ? ((TextView) clock).getCurrentTextColor() : null;
+    }
+
+    private static boolean isControlCenter(View view) {
+        View current = view;
+        while (current != null) {
+            if (current.getClass().getName().toLowerCase(java.util.Locale.ROOT)
+                    .contains("controlcenter")) {
+                return true;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
+    private static Integer controlCenterDateColor(View view) {
+        View root = view.getRootView();
+        View date = root == null ? null : findNamedView(root, "normal_control_center_date_view");
+        return date instanceof TextView && date.isShown()
+                ? ((TextView) date).getCurrentTextColor() : null;
+    }
+
+    private static Integer networkSpeedColor(View view) {
+        View container = iconContainer(view);
+        return container == null ? null : findNetworkSpeedColor(container);
+    }
+
+    private static Integer findNetworkSpeedColor(View view) {
+        if (view.getClass().getSimpleName().contains("NetworkSpeedView")) {
+            Object number = getFieldValue(view, "mNetworkSpeedNumberText");
+            if (number instanceof TextView && ((TextView) number).isShown()) {
+                return ((TextView) number).getCurrentTextColor();
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                Integer color = findNetworkSpeedColor(group.getChildAt(i));
+                if (color != null) return color;
+            }
+        }
+        return null;
+    }
+
+    private Integer systemColor(View view) {
+        View current = view;
+        while (current != null) {
+            Integer color = systemDarkColors.get(current);
+            if (color != null) return color;
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return null;
+    }
+
+    private Integer nativeSignalColor(ImageView view) {
+        TintState state = nativeSignalTints.get(view);
+        if (state == null) return null;
+        if (state.useTint && Color.alpha(state.color) != 0) return state.color;
+        return state.isLight ? Color.WHITE : Color.rgb(32, 32, 32);
+    }
+
+    private int resolveTint(DualRowBinding binding) {
+        TintState tint = tintStates.get(binding.primaryRoot);
+        if (tint == null) tint = tintStates.get(binding.secondaryRoot);
+        if (tint != null) {
+            if (tint.useTint && tint.color != 0) return tint.color;
+            return tint.isLight ? Color.WHITE : Color.rgb(32, 32, 32);
+        }
+        return resolveTint(binding.primarySignal);
     }
 
     private void reportObserved(String featureKey, String detail) {
@@ -653,27 +1280,50 @@ final class MobileSignalController {
     private static final class RootBinding {
         final int subId;
         final WeakReference<ViewGroup> root;
+        volatile int systemVisibility;
+        volatile boolean hideForWifi;
+        volatile boolean hideForDual;
+        View.OnAttachStateChangeListener attachListener;
+        WeakReference<View> mobileType;
+        float originalTypeScaleX = 1f;
+        float originalTypeScaleY = 1f;
 
         RootBinding(int subId, ViewGroup root) {
             this.subId = subId;
             this.root = new WeakReference<>(root);
+            this.systemVisibility = root.getVisibility();
+        }
+    }
+
+    private static final class TintState {
+        final boolean useTint;
+        final boolean isLight;
+        final int color;
+
+        TintState(boolean useTint, boolean isLight, int color) {
+            this.useTint = useTint;
+            this.isLight = isLight;
+            this.color = color;
         }
     }
 
     private static final class DualRowBinding {
         final int primarySubId;
         final int secondarySubId;
+        final ViewGroup primaryRoot;
         final ViewGroup secondaryRoot;
         final ImageView primarySignal;
         final ImageView secondarySignal;
         final DualSignalDrawable drawable;
         Drawable primaryStockDrawable;
+        ViewTreeObserver.OnPreDrawListener listener;
 
-        DualRowBinding(int primarySubId, int secondarySubId, ViewGroup secondaryRoot,
+        DualRowBinding(int primarySubId, int secondarySubId, ViewGroup primaryRoot, ViewGroup secondaryRoot,
                 ImageView primarySignal, ImageView secondarySignal,
                 DualSignalDrawable drawable, Drawable primaryStockDrawable) {
             this.primarySubId = primarySubId;
             this.secondarySubId = secondarySubId;
+            this.primaryRoot = primaryRoot;
             this.secondaryRoot = secondaryRoot;
             this.primarySignal = primarySignal;
             this.secondarySignal = secondarySignal;
@@ -693,6 +1343,7 @@ final class MobileSignalController {
         private int tint = Color.WHITE;
         private int alpha = 255;
         private ColorFilter colorFilter;
+        private boolean useClockColor;
 
         DualSignalDrawable(ImageView source) {
             Drawable sourceDrawable = source.getDrawable();
@@ -706,15 +1357,17 @@ final class MobileSignalController {
                     : (source.getMeasuredHeight() > 0 ? source.getMeasuredHeight() : fallback);
         }
 
-        void update(int upper, int lower, int color) {
+        void update(int upper, int lower, int color, boolean clockColor) {
             upper = normalizeSignalLevel(upper);
             lower = normalizeSignalLevel(lower);
-            if (upperLevel == upper && lowerLevel == lower && tint == color) {
+            if (upperLevel == upper && lowerLevel == lower && tint == color
+                    && useClockColor == clockColor) {
                 return;
             }
             upperLevel = upper;
             lowerLevel = lower;
             tint = color;
+            useClockColor = clockColor;
             invalidateSelf();
         }
 
@@ -741,7 +1394,9 @@ final class MobileSignalController {
             paint.setColor(Color.rgb(Color.red(tint), Color.green(tint), Color.blue(tint)));
             paint.setAlpha(Math.round(alpha * (active ? 0.90f : 0.36f)
                     * (Color.alpha(tint) / 255f)));
-            paint.setColorFilter(colorFilter);
+            // ImageView may reapply the stock icon's stale filter after setImageDrawable.
+            // A live clock color already contains the final status-bar color.
+            paint.setColorFilter(useClockColor ? null : colorFilter);
             float radius = Math.max(0.5f, Math.min(3f * scaleX, 3f * scaleY));
             canvas.drawRoundRect(new RectF(left, top, right, bottom), radius, radius, paint);
         }

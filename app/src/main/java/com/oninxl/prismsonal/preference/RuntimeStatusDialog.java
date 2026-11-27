@@ -147,8 +147,6 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 signalMode(),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED, "双排移动网络图标",
                         "systemui.statusbar.mobile-signal", "移动网络图标不支持"),
-                new Feature(PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED, "自定义网络类型文本",
-                        "systemui.statusbar.mobile-type", "移动网络类型自定义不支持"),
                 new Feature(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED, "自定义状态栏时钟",
                         "systemui.statusbar.clock", "状态栏时钟自定义不支持"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED, "显示网速"),

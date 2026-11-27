@@ -93,7 +93,6 @@ public final class PreferenceStore {
             "systemui_statusbar_mobile_signal_mode";
     public static final String KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED =
             "systemui_statusbar_mobile_dual_row_enabled";
-    public static final String KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED = "systemui_statusbar_mobile_type_custom_enabled";
     public static final String KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED = "systemui_statusbar_clock_custom_enabled";
 
     public static final String KEY_STATUS_BAR_NETWORK_SPEED_ENABLED = "systemui_statusbar_network_speed_enabled";
@@ -118,7 +117,6 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_HIDE_STEALTH,
             KEY_STATUS_BAR_MOBILE_SIGNAL_MODE,
             KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
-            KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED,
             KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED,
             KEY_STATUS_BAR_NETWORK_SPEED_ENABLED,
             KEY_STATUS_BAR_BATTERY_INFO_ENABLED,
@@ -141,6 +139,8 @@ public final class PreferenceStore {
 
     /** 已从界面和 Hook 中移除的配置，设置页启动时同步删除远程残留。 */
     private static final String[] REMOVED_FEATURE_KEYS = {
+            "systemui_statusbar_mobile_type_custom_enabled",
+            "systemui_statusbar_mobile_type_custom_text",
             "systemui_statusbar_hide_wifi",
             "systemui_statusbar_hide_no_sim",
             "systemui_statusbar_hide_sim1",

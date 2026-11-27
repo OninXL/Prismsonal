@@ -4,8 +4,4 @@
         <ListPreference android:key="systemui_statusbar_mobile_signal_mode" android:title="@string/statusbar_mobile_signal_mode_title" android:entries="@array/statusbar_mobile_signal_modes" android:entryValues="@array/statusbar_mobile_signal_mode_values" android:defaultValue="0" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_mobile_dual_row_enabled" android:title="@string/statusbar_mobile_dual_row_title" android:summary="@string/statusbar_mobile_dual_row_summary" android:defaultValue="false" />
     </PreferenceCategory>
-    <PreferenceCategory android:title="@string/statusbar_mobile_type_category">
-        <SwitchPreferenceCompat android:key="systemui_statusbar_mobile_type_custom_enabled" android:title="@string/statusbar_mobile_custom_type_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <EditTextPreference android:key="systemui_statusbar_mobile_type_custom_text" android:title="@string/statusbar_mobile_custom_type_text_title" android:dependency="systemui_statusbar_mobile_type_custom_enabled" android:defaultValue="" app:useSimpleSummaryProvider="true" />
-    </PreferenceCategory>
 </PreferenceScreen>

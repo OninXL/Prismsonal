@@ -28,9 +28,6 @@ public final class SystemUiHooks {
             "com.android.systemui.statusbar.phone.ui.MiuiStatusBarIconControllerImpl",
             "com.android.systemui.statusbar.phone.MiuiStatusBarIconControllerImpl"
     };
-    private static final String[] MOBILE_INTERACTOR_CLASSES = {
-            "com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MiuiMobileIconInteractorImpl"
-    };
     private static final Map<String, String> HIDDEN_ICON_KEYS = createHiddenIconKeys();
 
     private final ModuleEntry module;
@@ -48,7 +45,6 @@ public final class SystemUiHooks {
         installStatusBarSetIconHook(classLoader);
         installMiuiIconBlockLists(classLoader);
         new WifiIndicatorController(module, hooks, observedFeatures).install(classLoader);
-        installMobileTypeHook(classLoader);
         new MobileSignalController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarIconLayoutController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarClockController(module, hooks, observedFeatures).install(classLoader);
@@ -235,32 +231,6 @@ public final class SystemUiHooks {
         for (String name : names) {
             slots.remove(name);
         }
-    }
-
-    private void installMobileTypeHook(ClassLoader classLoader) {
-        if (!RemotePreferenceReader.isEnabled(module,
-                PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED)) {
-            return;
-        }
-        Method target = findFirstMethod(classLoader, MOBILE_INTERACTOR_CLASSES,
-                "getMobileTypeName", int.class);
-        if (target == null) {
-            module.info("移动网络类型自定义不支持：未找到 getMobileTypeName(int)");
-            return;
-        }
-        String hookId = "systemui.statusbar.mobile-type." + target.getDeclaringClass().getName();
-        hooks.interceptOnce(hookId, target, chain -> {
-            Object result = chain.proceed();
-            if (!RemotePreferenceReader.isEnabled(module,
-                    PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED)) {
-                return result;
-            }
-            String customText = RemotePreferenceReader.getString(module,
-                    "systemui_statusbar_mobile_type_custom_text", "");
-            reportObserved(PreferenceStore.KEY_STATUS_BAR_MOBILE_TYPE_CUSTOM_ENABLED,
-                    "移动网络类型文本已替换");
-            return customText;
-        });
     }
 
     private boolean hasConfiguredIconPolicy() {

@@ -45,7 +45,7 @@
     <string name="statusbar_icons_title">图标管理</string>
     <string name="statusbar_icons_summary">隐藏指定状态栏图标；实际命中会写入运行状态</string>
     <string name="statusbar_mobile_title">移动网络</string>
-    <string name="statusbar_mobile_summary">控制移动信号显示逻辑、双排信号图标和网络类型文本</string>
+    <string name="statusbar_mobile_summary">控制移动信号显示逻辑和双排信号图标</string>
     <string name="statusbar_network_speed_title">网速指示器</string>
     <string name="statusbar_network_speed_summary">自定义系统网速图标的内容与样式</string>
     <string name="statusbar_battery_info_title">显示电池信息</string>
@@ -80,12 +80,9 @@
     <string name="statusbar_notification_limit_title">最多显示</string>
 
     <string name="statusbar_mobile_signal_category">移动信号</string>
-    <string name="statusbar_mobile_type_category">移动网络类型</string>
     <string name="statusbar_mobile_signal_mode_title">移动信号显示逻辑</string>
     <string name="statusbar_mobile_dual_row_title">双排移动网络图标</string>
     <string name="statusbar_mobile_dual_row_summary">双卡时在一个移动网络图标位置内上下显示两张 SIM 卡信号；上方为 SIM 1，下方为 SIM 2。“非 Wi-Fi 时显示”时，连接 Wi-Fi 会隐藏整个双排图标。配置同步后重启一次 SystemUI 或设备。</string>
-    <string name="statusbar_mobile_custom_type_title">自定义网络类型文本</string>
-    <string name="statusbar_mobile_custom_type_text_title">网络类型文本</string>
 
     <string name="statusbar_network_speed_enable_title">显示网速</string>
     <string name="statusbar_network_speed_enable_summary">请先在手机系统设置中开启实时网速；更改开关后重启系统界面或手机</string>
