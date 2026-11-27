@@ -95,11 +95,10 @@
     <string name="statusbar_network_speed_style_category">文本与布局</string>
 
     <string name="statusbar_clock_title">时钟指示器</string>
-    <string name="statusbar_clock_summary">自定义状态栏时钟格式和文本布局</string>
+    <string name="statusbar_clock_summary">控制状态栏时钟显秒和文本样式</string>
     <string name="statusbar_clock_enable_title">自定义状态栏时钟</string>
     <string name="statusbar_clock_format_category">显示格式</string>
-    <string name="statusbar_clock_format_title">时间格式</string>
-    <string name="statusbar_clock_format_summary">使用 SimpleDateFormat 格式，例如 HH:mm 或 HH:mm\\nMM-dd</string>
+    <string name="statusbar_clock_seconds_title">显示秒数</string>
     <string name="statusbar_clock_style_category">文本与布局</string>
 
     <string name="statusbar_battery_visibility_category">显示控制</string>

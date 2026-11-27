@@ -1,17 +1,18 @@
 package com.oninxl.prismsonal.hook;
 
+import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.os.PowerManager;
+import android.text.format.DateFormat;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.oninxl.prismsonal.ModuleEntry;
 import com.oninxl.prismsonal.util.PreferenceStore;
 import com.oninxl.prismsonal.util.RemotePreferenceReader;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
@@ -21,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/** 使用 MiuiClock 的精确更新时间回调，只修改资源名为 clock 的状态栏时钟。 */
+/** Customize the status bar clock while retaining the system's normal clock updates. */
 final class StatusBarClockController {
     private static final int DEFAULT_TEXT_SIZE_SP = 12;
     private static final String[] CLOCK_CLASSES = {
@@ -29,12 +30,11 @@ final class StatusBarClockController {
             "com.android.systemui.statusbar.views.MiuiStatusBarClock",
             "com.android.systemui.statusbar.policy.Clock"
     };
-
     private final ModuleEntry module;
     private final HookTemplate hooks;
     private final Set<String> observedFeatures;
-    private final Map<TextView, ClockTextStyle> baseTextStyles = Collections.synchronizedMap(
-            new WeakHashMap<>());
+    private final Map<TextView, ClockState> clocks = Collections.synchronizedMap(new WeakHashMap<>());
+    private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
 
     StatusBarClockController(ModuleEntry module, HookTemplate hooks, Set<String> observedFeatures) {
         this.module = module;
@@ -43,9 +43,7 @@ final class StatusBarClockController {
     }
 
     void install(ClassLoader classLoader) {
-        if (!RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED)) {
-            return;
-        }
+        if (!RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED)) return;
         List<Method> targets = SystemUiHooks.findDeclaredMethods(classLoader, CLOCK_CLASSES,
                 "updateTime", method -> method.getParameterCount() == 0);
         if (targets.isEmpty()) {
@@ -53,88 +51,105 @@ final class StatusBarClockController {
             return;
         }
         for (Method target : targets) {
-            String hookId = "systemui.statusbar.clock." + target.getDeclaringClass().getName();
-            hooks.interceptOnce(hookId, target, chain -> {
+            target.setAccessible(true);
+            hooks.interceptOnce("systemui.statusbar.clock." + target.getDeclaringClass().getName(), target, chain -> {
                 Object result = chain.proceed();
                 if (chain.getThisObject() instanceof TextView) {
-                    updateClock((TextView) chain.getThisObject());
+                    updateClock((TextView) chain.getThisObject(), target);
                 }
                 return result;
             });
         }
+        try {
+            SharedPreferences prefs = module.getRemotePreferences(PreferenceStore.REMOTE_PREFERENCES_FILE);
+            preferenceListener = (preferences, key) -> {
+                if (key == null || !key.startsWith("systemui_statusbar_clock_")) return;
+                synchronized (clocks) {
+                    for (Map.Entry<TextView, ClockState> entry : clocks.entrySet()) {
+                        TextView clock = entry.getKey();
+                        ClockState state = entry.getValue();
+                        clock.post(() -> refreshSystemClock(clock, state));
+                    }
+                }
+            };
+            prefs.registerOnSharedPreferenceChangeListener(preferenceListener);
+        } catch (Throwable ignored) {
+            module.info("状态栏时钟：无法监听设置变化，将在系统时钟下次更新时应用");
+        }
     }
 
-    private void updateClock(TextView clock) {
-        if (!"clock".equals(getResourceName(clock))) {
-            return;
+    private void updateClock(TextView clock, Method updateTime) {
+        if (!"clock".equals(getResourceName(clock))) return;
+        ClockState state = clocks.get(clock);
+        if (state == null) {
+            state = new ClockState(clock, updateTime);
+            clocks.put(clock, state);
+            ClockState captured = state;
+            clock.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View view) { scheduleTick(clock, captured); }
+                @Override public void onViewDetachedFromWindow(View view) { clock.removeCallbacks(captured.tick); }
+            });
         }
-        ClockTextStyle baseStyle = baseTextStyles.computeIfAbsent(clock, ClockTextStyle::from);
-        String pattern = RemotePreferenceReader.getString(module,
-                "systemui_statusbar_clock_format", "HH:mm");
-        try {
-            clock.setText(new SimpleDateFormat(pattern, Locale.getDefault())
-                    .format(System.currentTimeMillis()));
-        } catch (IllegalArgumentException exception) {
-            module.info("状态栏时钟格式无效：保留系统时钟文本");
-            return;
-        }
-        int size = RemotePreferenceReader.getInt(module, "systemui_statusbar_clock_text_size",
-                DEFAULT_TEXT_SIZE_SP);
-        if (size == DEFAULT_TEXT_SIZE_SP) {
-            clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseStyle.textSizePx);
-        } else {
-            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-        }
+        int size = RemotePreferenceReader.getInt(module, "systemui_statusbar_clock_text_size", DEFAULT_TEXT_SIZE_SP);
+        if (size == DEFAULT_TEXT_SIZE_SP) clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, state.textSizePx);
+        else clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         clock.setTypeface(RemotePreferenceReader.isEnabled(module, "systemui_statusbar_clock_bold")
-                ? Typeface.create(baseStyle.typeface, Typeface.BOLD) : baseStyle.typeface);
-        String align = RemotePreferenceReader.getString(module, "systemui_statusbar_clock_align", "start");
-        clock.setGravity("center".equals(align) ? Gravity.CENTER
-                : "end".equals(align) ? Gravity.CENTER_VERTICAL | Gravity.END
-                : Gravity.CENTER_VERTICAL | Gravity.START);
-        float density = clock.getResources().getDisplayMetrics().density;
-        clock.setPaddingRelative(
-                Math.round(RemotePreferenceReader.getInt(module,
-                        "systemui_statusbar_clock_left_margin", 0) * density),
-                Math.round(RemotePreferenceReader.getInt(module,
-                        "systemui_statusbar_clock_vertical_offset", 0) * density),
-                Math.round(RemotePreferenceReader.getInt(module,
-                        "systemui_statusbar_clock_right_margin", 0) * density), 0);
-        int fixedWidth = RemotePreferenceReader.getInt(module,
-                "systemui_statusbar_clock_fixed_width", 0);
-        if (fixedWidth > 0) {
-            ViewGroup parent = clock.getParent() instanceof ViewGroup ? (ViewGroup) clock.getParent() : null;
-            ViewGroup.LayoutParams params = parent instanceof LinearLayout
-                    ? new LinearLayout.LayoutParams(Math.round(fixedWidth * density),
-                    ViewGroup.LayoutParams.MATCH_PARENT)
-                    : new ViewGroup.MarginLayoutParams(Math.round(fixedWidth * density),
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-            clock.setLayoutParams(params);
-        }
+                ? Typeface.create(state.typeface, Typeface.BOLD) : state.typeface);
+        if (showSeconds()) renderSeconds(clock);
+        scheduleTick(clock, state);
         if (observedFeatures.add(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED)) {
-            module.info("功能命中: " + PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED
-                    + "；状态栏时钟格式和样式已应用");
+            module.info("功能命中: " + PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED + "；状态栏时钟样式已应用");
+        }
+    }
+
+    private boolean showSeconds() {
+        return RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_CLOCK_SHOW_SECONDS);
+    }
+
+    private void renderSeconds(TextView clock) {
+        String pattern = DateFormat.is24HourFormat(clock.getContext()) ? "HH:mm:ss" : "h:mm:ss";
+        clock.setText(new SimpleDateFormat(pattern, Locale.getDefault()).format(System.currentTimeMillis()));
+    }
+
+    private void scheduleTick(TextView clock, ClockState state) {
+        clock.removeCallbacks(state.tick);
+        if (clock.isAttachedToWindow() && showSeconds()) {
+            clock.postDelayed(state.tick, 1000 - System.currentTimeMillis() % 1000);
+        }
+    }
+
+    private void refreshSystemClock(TextView clock, ClockState state) {
+        if (!clock.isAttachedToWindow()) return;
+        try {
+            state.updateTime.invoke(clock);
+        } catch (Throwable throwable) {
+            module.error("状态栏时钟刷新失败", throwable);
         }
     }
 
     private static String getResourceName(View view) {
-        try {
-            return view.getResources().getResourceEntryName(view.getId());
-        } catch (Throwable ignored) {
-            return "";
-        }
+        try { return view.getResources().getResourceEntryName(view.getId()); }
+        catch (Throwable ignored) { return ""; }
     }
 
-    private static final class ClockTextStyle {
+    private final class ClockState {
         final float textSizePx;
         final Typeface typeface;
+        final Method updateTime;
+        final Runnable tick;
 
-        ClockTextStyle(float textSizePx, Typeface typeface) {
-            this.textSizePx = textSizePx;
-            this.typeface = typeface == null ? Typeface.DEFAULT : typeface;
-        }
-
-        static ClockTextStyle from(TextView textView) {
-            return new ClockTextStyle(textView.getTextSize(), textView.getTypeface());
+        ClockState(TextView clock, Method updateTime) {
+            textSizePx = clock.getTextSize();
+            typeface = clock.getTypeface() == null ? Typeface.DEFAULT : clock.getTypeface();
+            this.updateTime = updateTime;
+            WeakReference<TextView> reference = new WeakReference<>(clock);
+            tick = () -> {
+                TextView view = reference.get();
+                if (view == null || !view.isAttachedToWindow() || !showSeconds()) return;
+                PowerManager power = view.getContext().getSystemService(PowerManager.class);
+                if (view.isShown() && (power == null || power.isInteractive())) renderSeconds(view);
+                scheduleTick(view, this);
+            };
         }
     }
 }

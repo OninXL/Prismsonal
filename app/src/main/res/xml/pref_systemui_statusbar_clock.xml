@@ -2,15 +2,10 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
     <SwitchPreferenceCompat android:key="systemui_statusbar_clock_custom_enabled" android:title="@string/statusbar_clock_enable_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
     <PreferenceCategory android:title="@string/statusbar_clock_format_category" android:dependency="systemui_statusbar_clock_custom_enabled">
-        <EditTextPreference android:key="systemui_statusbar_clock_format" android:title="@string/statusbar_clock_format_title" android:summary="@string/statusbar_clock_format_summary" android:defaultValue="HH:mm" app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_clock_show_seconds" android:title="@string/statusbar_clock_seconds_title" android:defaultValue="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/statusbar_clock_style_category" android:dependency="systemui_statusbar_clock_custom_enabled">
         <SeekBarPreference android:key="systemui_statusbar_clock_text_size" android:title="@string/statusbar_text_size_title" android:defaultValue="12" app:min="8" android:max="32" app:seekBarIncrement="1" />
         <SwitchPreferenceCompat android:key="systemui_statusbar_clock_bold" android:title="@string/statusbar_bold_title" android:defaultValue="false" />
-        <ListPreference android:key="systemui_statusbar_clock_align" android:title="@string/statusbar_align_title" android:entries="@array/statusbar_alignments" android:entryValues="@array/statusbar_alignment_values" android:defaultValue="start" app:useSimpleSummaryProvider="true" />
-        <SeekBarPreference android:key="systemui_statusbar_clock_fixed_width" android:title="@string/statusbar_fixed_width_title" android:defaultValue="0" app:min="0" android:max="180" app:seekBarIncrement="1" />
-        <SeekBarPreference android:key="systemui_statusbar_clock_left_margin" android:title="@string/statusbar_left_margin_title" android:defaultValue="0" app:min="0" android:max="32" app:seekBarIncrement="1" />
-        <SeekBarPreference android:key="systemui_statusbar_clock_right_margin" android:title="@string/statusbar_right_margin_title" android:defaultValue="0" app:min="0" android:max="32" app:seekBarIncrement="1" />
-        <SeekBarPreference android:key="systemui_statusbar_clock_vertical_offset" android:title="@string/statusbar_vertical_offset_title" android:defaultValue="0" app:min="-20" android:max="20" app:seekBarIncrement="1" />
     </PreferenceCategory>
 </PreferenceScreen>

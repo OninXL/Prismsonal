@@ -94,6 +94,7 @@ public final class PreferenceStore {
     public static final String KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED =
             "systemui_statusbar_mobile_dual_row_enabled";
     public static final String KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED = "systemui_statusbar_clock_custom_enabled";
+    public static final String KEY_STATUS_BAR_CLOCK_SHOW_SECONDS = "systemui_statusbar_clock_show_seconds";
 
     public static final String KEY_STATUS_BAR_NETWORK_SPEED_ENABLED = "systemui_statusbar_network_speed_enabled";
     public static final String KEY_STATUS_BAR_BATTERY_INFO_ENABLED = "systemui_statusbar_battery_info_enabled";
@@ -139,6 +140,12 @@ public final class PreferenceStore {
 
     /** 已从界面和 Hook 中移除的配置，设置页启动时同步删除远程残留。 */
     private static final String[] REMOVED_FEATURE_KEYS = {
+            "systemui_statusbar_clock_format",
+            "systemui_statusbar_clock_align",
+            "systemui_statusbar_clock_fixed_width",
+            "systemui_statusbar_clock_left_margin",
+            "systemui_statusbar_clock_right_margin",
+            "systemui_statusbar_clock_vertical_offset",
             "systemui_statusbar_mobile_type_custom_enabled",
             "systemui_statusbar_mobile_type_custom_text",
             "systemui_statusbar_hide_wifi",
@@ -268,6 +275,24 @@ public final class PreferenceStore {
                 "systemui_statusbar_network_speed_text_size");
         changed |= migrateTextIndicatorDefaultSize(editor, preferences,
                 "systemui_statusbar_battery_info_text_size");
+        Object oldClockFormat = preferences.getAll().get("systemui_statusbar_clock_format");
+        if (!preferences.contains(KEY_STATUS_BAR_CLOCK_SHOW_SECONDS) && oldClockFormat instanceof String) {
+            String format = (String) oldClockFormat;
+            boolean quoted = false;
+            boolean seconds = false;
+            for (int i = 0; i < format.length(); i++) {
+                char c = format.charAt(i);
+                if (c == '\'') {
+                    if (i + 1 < format.length() && format.charAt(i + 1) == '\'') i++;
+                    else quoted = !quoted;
+                } else if (!quoted && c == 's') {
+                    seconds = true;
+                    break;
+                }
+            }
+            editor.putBoolean(KEY_STATUS_BAR_CLOCK_SHOW_SECONDS, seconds);
+            changed = true;
+        }
         for (String key : REMOVED_FEATURE_KEYS) {
             if (preferences.contains(key)) {
                 editor.remove(key);
