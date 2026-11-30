@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.PowerManager;
 import android.text.format.DateFormat;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.WeakHashMap;
 
 /** Customize the status bar clock while retaining the system's normal clock updates. */
@@ -91,11 +93,14 @@ final class StatusBarClockController {
             });
         }
         int size = RemotePreferenceReader.getInt(module, "systemui_statusbar_clock_text_size", DEFAULT_TEXT_SIZE_SP);
-        if (size == DEFAULT_TEXT_SIZE_SP) clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, state.textSizePx);
-        else clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-        clock.setTypeface(RemotePreferenceReader.isEnabled(module, "systemui_statusbar_clock_bold")
-                ? Typeface.create(state.typeface, Typeface.BOLD) : state.typeface);
-        if (showSeconds()) renderSeconds(clock);
+        float sizePx = size == DEFAULT_TEXT_SIZE_SP ? state.textSizePx
+                : TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
+                        clock.getResources().getDisplayMetrics());
+        if (clock.getTextSize() != sizePx) clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx);
+        Typeface typeface = RemotePreferenceReader.isEnabled(module, "systemui_statusbar_clock_bold")
+                ? state.boldTypeface : state.typeface;
+        if (!typeface.equals(clock.getTypeface())) clock.setTypeface(typeface);
+        if (showSeconds()) renderSeconds(clock, state);
         scheduleTick(clock, state);
         if (observedFeatures.add(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED)) {
             module.info("功能命中: " + PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED + "；状态栏时钟样式已应用");
@@ -106,15 +111,26 @@ final class StatusBarClockController {
         return RemotePreferenceReader.isEnabled(module, PreferenceStore.KEY_STATUS_BAR_CLOCK_SHOW_SECONDS);
     }
 
-    private void renderSeconds(TextView clock) {
+    private void renderSeconds(TextView clock, ClockState state) {
         String pattern = DateFormat.is24HourFormat(clock.getContext()) ? "HH:mm:ss" : "h:mm:ss";
-        clock.setText(new SimpleDateFormat(pattern, Locale.getDefault()).format(System.currentTimeMillis()));
+        Locale locale = Locale.getDefault();
+        TimeZone zone = TimeZone.getDefault();
+        if (state.formatter == null || !pattern.equals(state.pattern)
+                || !locale.equals(state.locale) || !zone.equals(state.timeZone)) {
+            state.pattern = pattern;
+            state.locale = locale;
+            state.timeZone = zone;
+            state.formatter = new SimpleDateFormat(pattern, locale);
+            state.formatter.setTimeZone(zone);
+        }
+        String text = state.formatter.format(System.currentTimeMillis());
+        if (!TextUtils.equals(clock.getText(), text)) clock.setText(text);
     }
 
     private void scheduleTick(TextView clock, ClockState state) {
         clock.removeCallbacks(state.tick);
         if (clock.isAttachedToWindow() && showSeconds()) {
-            clock.postDelayed(state.tick, 1000 - System.currentTimeMillis() % 1000);
+            clock.postOnAnimationDelayed(state.tick, 1000 - System.currentTimeMillis() % 1000);
         }
     }
 
@@ -135,19 +151,25 @@ final class StatusBarClockController {
     private final class ClockState {
         final float textSizePx;
         final Typeface typeface;
+        final Typeface boldTypeface;
         final Method updateTime;
         final Runnable tick;
+        SimpleDateFormat formatter;
+        String pattern;
+        Locale locale;
+        TimeZone timeZone;
 
         ClockState(TextView clock, Method updateTime) {
             textSizePx = clock.getTextSize();
             typeface = clock.getTypeface() == null ? Typeface.DEFAULT : clock.getTypeface();
+            boldTypeface = Typeface.create(typeface, Typeface.BOLD);
             this.updateTime = updateTime;
             WeakReference<TextView> reference = new WeakReference<>(clock);
             tick = () -> {
                 TextView view = reference.get();
                 if (view == null || !view.isAttachedToWindow() || !showSeconds()) return;
                 PowerManager power = view.getContext().getSystemService(PowerManager.class);
-                if (view.isShown() && (power == null || power.isInteractive())) renderSeconds(view);
+                if (view.isShown() && (power == null || power.isInteractive())) renderSeconds(view, this);
                 scheduleTick(view, this);
             };
         }

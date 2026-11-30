@@ -50,7 +50,6 @@ public final class SystemUiHooks {
         new StatusBarClockController(module, hooks, observedFeatures).install(classLoader);
         new SystemNetworkSpeedController(module, hooks, observedFeatures).install(classLoader);
         new StatusBarTextIndicatorController(module, hooks, observedFeatures).install(classLoader);
-        new NavigationBarSizeController(module, hooks, observedFeatures).install(classLoader);
     }
 
     private void installStatusBarIconVisibilityHook(ClassLoader classLoader) {

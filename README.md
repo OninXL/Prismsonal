@@ -6,9 +6,9 @@
 
 模块针对 Android 17（API 37）和 libxposed API 102 重构为“每个开关对应一个确定行为”，不再保留只写入配置却没有 Hook 的假开关。
 
-- 已实现：隐藏锁屏时钟；隐藏状态栏时钟；按图标槽位隐藏闹钟、VPN、蓝牙、NFC、定位、热点、耳机、勿扰、音量和飞行模式图标。
+- 已实现：状态栏时钟与图标管理、移动信号、系统网速视图和电池信息显示。
 - 每项功能都独立保存、同步到 LSPosed 远程配置，并在设置首页的“功能运行状态”中显示为“关闭”、“Hook 已安装”或“已真实生效”。最后一种状态来自目标 SystemUI 进程实际命中的运行记录。
-- 未实现：导航栏、通知面板、控制中心、安全中心、充电、温控、省电及性能策略。它们不会显示成可启用开关，更不会以猜测的 ROM 私有类修改 system_server 或硬件保护策略。
+- “系统界面美化”仅保留状态栏页面。锁屏、导航栏、通知面板和控制中心功能及其 Hook 已移除。安全中心、充电、温控、省电及性能策略仍未实现，不会显示成可启用开关，也不会以猜测的 ROM 私有类修改 system_server 或硬件保护策略。
 
 两个参考项目使用大量 ROM 私有类及旧版 Xposed 辅助 API。这里仅借鉴了其状态栏图标槽位策略，并改为 libxposed API 102 的反射探测：Android/HyperOS 17 中只有在 `setIconVisibility(String, boolean)` 或对应时钟类实际存在时才安装 Hook；找不到签名时只记录“不支持”，不做近似匹配。
 
@@ -85,7 +85,7 @@ rg -n -i 'Prismsonal|com\.oninxl\.prismsonal|libxposed|LSPosed|java_init' prisms
 
 设置页采用单 `SettingsActivity` 加 AndroidX Preference Fragment。主页面分为系统界面、电池与性能、调试日志三组；页面切换使用系统原生淡入淡出动画。可用功能默认关闭，首次启用或关闭后应重启 SystemUI 或设备。
 
-配置由模块私有 `SharedPreferences` 文件 `prismsonal_preferences` 保存；注入进程通过 libxposed API 102 的 `getRemotePreferences` 只读访问。状态栏功能使用独立键 `systemui_statusbar_hide_*`，锁屏时钟使用 `systemui_lockscreen_hide_clock`。旧版的分类总开关不会迁移成真实行为，并会在“重置全部配置”时清理。
+配置由模块私有 `SharedPreferences` 文件 `prismsonal_preferences` 保存；注入进程通过 libxposed API 102 的 `getRemotePreferences` 只读访问。状态栏功能使用独立键 `systemui_statusbar_*`。旧版锁屏和导航栏配置会在设置页启动时清除，不再同步到远程 Hook 配置。旧版分类总开关不会迁移成真实行为，并会在“重置全部配置”时清理。
 
 “重置全部配置”仅清除功能键，不会删除诊断日志或跨进程日志校验令牌。
 
@@ -94,7 +94,7 @@ rg -n -i 'Prismsonal|com\.oninxl\.prismsonal|libxposed|LSPosed|java_init' prisms
 ### 本次部署验证
 
 1. 安装 `app/build/outputs/apk/debug/app-debug.apk`，在 LSPosed Manager 启用 `Prismsonal` 并确认静态作用域未改变。
-2. 打开模块设置页，确认锁屏与状态栏页面只显示明确功能；导航栏、通知面板、控制中心和性能页面不应存在可点击的占位开关。
+2. 打开模块设置页，确认“系统界面美化”下只显示状态栏入口，且状态栏页面只显示已有的明确功能。
 3. 启用一个状态栏图标隐藏项，重启 SystemUI 或设备，并主动触发相应图标出现。例如启用“隐藏 VPN 图标”后连接 VPN。
 4. 点击“功能运行状态”，确认先出现“Hook 已安装”，随后在相应界面出现时转为“已真实生效”。
 5. 在“调试日志”查看或导出记录到 `Documents/Prismsonal/`；使用“重置全部配置”后重启 SystemUI，确认功能恢复且状态显示关闭。

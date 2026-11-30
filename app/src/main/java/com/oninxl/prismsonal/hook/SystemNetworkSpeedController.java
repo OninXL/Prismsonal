@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Typeface;
 import android.net.TrafficStats;
-import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -223,13 +222,8 @@ final class SystemNetworkSpeedController {
         IntentFilter screen = new IntentFilter();
         screen.addAction(Intent.ACTION_SCREEN_ON);
         screen.addAction(Intent.ACTION_SCREEN_OFF);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            application.registerReceiver(receiver, settings, Context.RECEIVER_EXPORTED);
-            application.registerReceiver(receiver, screen, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            application.registerReceiver(receiver, settings);
-            application.registerReceiver(receiver, screen);
-        }
+        application.registerReceiver(receiver, settings, Context.RECEIVER_EXPORTED);
+        application.registerReceiver(receiver, screen, Context.RECEIVER_NOT_EXPORTED);
     }
 
     private void requestRefresh(long delay) {

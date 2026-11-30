@@ -39,6 +39,7 @@ import java.util.Comparator;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -702,6 +703,7 @@ final class MobileSignalController {
             signalLevels.put(subId, level);
         }
         rememberStockDrawable(source, source.getDrawable());
+        restoreCombinedDrawable(source);
         refreshDualRowsAsync();
     }
 
@@ -718,7 +720,20 @@ final class MobileSignalController {
                 signalLevels.put(subId, normalizeSignalLevel(level));
             }
         }
+        restoreCombinedDrawable(source);
         refreshDualRowsAsync();
+    }
+
+    /** Avoid exposing the stock image for a frame while its asynchronous refresh is pending. */
+    private void restoreCombinedDrawable(ImageView source) {
+        DualRowBinding binding = dualRows.get(source);
+        if (binding == null || source.getDrawable() == binding.drawable) return;
+        applyingCombinedDrawable.set(Boolean.TRUE);
+        try {
+            source.setImageDrawable(binding.drawable);
+        } finally {
+            applyingCombinedDrawable.remove();
+        }
     }
 
     private Integer subscriptionForSource(ImageView source) {
@@ -746,7 +761,7 @@ final class MobileSignalController {
         } catch (Throwable ignored) {
             return null;
         }
-        String name = entryName == null ? "" : entryName.toLowerCase();
+        String name = entryName == null ? "" : entryName.toLowerCase(Locale.ROOT);
         if (!name.contains("signal") && !name.contains("mobile") && !name.contains("cell")) {
             return null;
         }
@@ -958,7 +973,9 @@ final class MobileSignalController {
 
         DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, primaryRoot, secondaryRoot,
                 primarySignal, secondarySignal, new DualSignalDrawable(primarySignal),
-                primarySignal.getDrawable());
+                primarySignal.getDrawable(),
+                subscriptionOrder(primarySubId) > subscriptionOrder(secondarySubId),
+                isControlCenter(primarySignal));
         synchronized (dualRows) {
             dualRows.put(primarySignal, binding);
         }
@@ -972,7 +989,7 @@ final class MobileSignalController {
             @Override
             public boolean onPreDraw() {
                 try {
-                    if (!primarySignal.isAttachedToWindow() || !dualRowEnabled()) {
+                    if (!primarySignal.isAttachedToWindow()) {
                         restoreDualRow(binding);
                         return true;
                     }
@@ -989,17 +1006,12 @@ final class MobileSignalController {
     }
 
     private void syncDualRow(DualRowBinding binding) {
-        if (!dualRowEnabled()) {
-            restoreDualRow(binding);
-            return;
-        }
         int primaryLevel = signalLevel(binding.primarySubId, binding.primarySignal);
         int secondaryLevel = signalLevel(binding.secondarySubId, binding.secondarySignal);
-        boolean reversed = subscriptionOrder(binding.primarySubId) > subscriptionOrder(binding.secondarySubId);
+        boolean reversed = binding.reversed;
         // Control center has its own icon group and date, separate from the status bar clock.
-        boolean controlCenter = isControlCenter(binding.primarySignal);
-        Integer clockColor = controlCenter ? controlCenterDateColor(binding.primarySignal)
-                : clockColor(binding.primarySignal);
+        boolean controlCenter = binding.controlCenter;
+        Integer clockColor = referenceTextColor(binding);
         if (clockColor == null && controlCenter) clockColor = networkSpeedColor(binding.primarySignal);
         if (clockColor == null) clockColor = systemColor(binding.primarySignal);
         if (clockColor == null) clockColor = nativeSignalColor(binding.primarySignal);
@@ -1133,10 +1145,17 @@ final class MobileSignalController {
     }
 
     /** The battery/temperature indicator uses this same live status-bar clock color. */
-    private static Integer clockColor(View view) {
-        View root = view.getRootView();
-        View clock = root == null ? null : findNamedView(root, "clock");
-        return clock instanceof TextView ? ((TextView) clock).getCurrentTextColor() : null;
+    private static Integer referenceTextColor(DualRowBinding binding) {
+        TextView text = binding.colorReference == null ? null : binding.colorReference.get();
+        if (text == null || !text.isAttachedToWindow()) {
+            View root = binding.primarySignal.getRootView();
+            View found = root == null ? null : findNamedView(root,
+                    binding.controlCenter ? "normal_control_center_date_view" : "clock");
+            text = found instanceof TextView ? (TextView) found : null;
+            binding.colorReference = text == null ? null : new WeakReference<>(text);
+        }
+        return text != null && (!binding.controlCenter || text.isShown())
+                ? text.getCurrentTextColor() : null;
     }
 
     private static boolean isControlCenter(View view) {
@@ -1150,13 +1169,6 @@ final class MobileSignalController {
             current = parent instanceof View ? (View) parent : null;
         }
         return false;
-    }
-
-    private static Integer controlCenterDateColor(View view) {
-        View root = view.getRootView();
-        View date = root == null ? null : findNamedView(root, "normal_control_center_date_view");
-        return date instanceof TextView && date.isShown()
-                ? ((TextView) date).getCurrentTextColor() : null;
     }
 
     private static Integer networkSpeedColor(View view) {
@@ -1315,12 +1327,16 @@ final class MobileSignalController {
         final ImageView primarySignal;
         final ImageView secondarySignal;
         final DualSignalDrawable drawable;
+        final boolean reversed;
+        final boolean controlCenter;
+        WeakReference<TextView> colorReference;
         Drawable primaryStockDrawable;
         ViewTreeObserver.OnPreDrawListener listener;
 
         DualRowBinding(int primarySubId, int secondarySubId, ViewGroup primaryRoot, ViewGroup secondaryRoot,
                 ImageView primarySignal, ImageView secondarySignal,
-                DualSignalDrawable drawable, Drawable primaryStockDrawable) {
+                DualSignalDrawable drawable, Drawable primaryStockDrawable,
+                boolean reversed, boolean controlCenter) {
             this.primarySubId = primarySubId;
             this.secondarySubId = secondarySubId;
             this.primaryRoot = primaryRoot;
@@ -1329,6 +1345,8 @@ final class MobileSignalController {
             this.secondarySignal = secondarySignal;
             this.drawable = drawable;
             this.primaryStockDrawable = primaryStockDrawable;
+            this.reversed = reversed;
+            this.controlCenter = controlCenter;
         }
     }
 

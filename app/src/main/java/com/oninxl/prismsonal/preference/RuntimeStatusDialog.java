@@ -150,9 +150,7 @@ public final class RuntimeStatusDialog extends DialogFragment {
                 new Feature(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED, "自定义状态栏时钟",
                         "systemui.statusbar.clock", "状态栏时钟自定义不支持"),
                 textIndicator(PreferenceStore.KEY_STATUS_BAR_NETWORK_SPEED_ENABLED, "显示网速"),
-                textIndicator(PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED, "显示电池信息"),
-                new Feature(PreferenceStore.KEY_NAVIGATION_CUSTOM_ENABLED, "自定义导航栏尺寸",
-                        "systemui.navigation.size", "自定义导航栏不支持")
+                textIndicator(PreferenceStore.KEY_STATUS_BAR_BATTERY_INFO_ENABLED, "显示电池信息")
         };
     }
 

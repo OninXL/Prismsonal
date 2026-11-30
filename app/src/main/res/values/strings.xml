@@ -3,5 +3,5 @@
     <string name="app_name">Prismsonal</string>
     <string name="xposed_description">Android 17 SystemUI 功能模块，含 Hook 实际命中验证与日志导出</string>
     <string name="module_status_configuration">点击查看每项功能的配置、Hook 安装与真实命中状态</string>
-    <string name="module_scope_detail">当前静态作用域只有 SystemUI：com.android.systemui。已实现功能包括锁屏时钟隐藏、状态栏时钟隐藏和指定状态栏图标隐藏。\n\n设置页会记录“已安装 Hook”和“功能命中”。前者表示签名适配成功，后者表示该 Hook 已实际拦截到界面行为。</string>
+    <string name="module_scope_detail">当前静态作用域只有 SystemUI：com.android.systemui。系统界面美化仅包含状态栏功能。\n\n设置页会记录“已安装 Hook”和“功能命中”。前者表示签名适配成功，后者表示该 Hook 已实际拦截到界面行为。</string>
 </resources>

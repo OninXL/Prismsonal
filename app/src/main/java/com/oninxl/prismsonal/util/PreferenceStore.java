@@ -18,8 +18,7 @@ public final class PreferenceStore {
     public static final String ACTION_NETWORK_SPEED_SETTINGS_CHANGED =
             MODULE_PACKAGE + ".action.NETWORK_SPEED_SETTINGS_CHANGED";
 
-    // Android 17 SystemUI 的可逆功能。每个 key 都有明确、可观察的行为。
-    public static final String KEY_LOCK_SCREEN_HIDE_CLOCK = "systemui_lockscreen_hide_clock";
+    // Android 17 状态栏功能。每个 key 都有明确、可观察的行为。
     public static final String KEY_STATUS_BAR_HIDE_CLOCK = "systemui_statusbar_hide_clock";
     public static final String KEY_STATUS_BAR_HIDE_ALARM = "systemui_statusbar_hide_alarm";
     public static final String KEY_STATUS_BAR_HIDE_VPN = "systemui_statusbar_hide_vpn";
@@ -98,7 +97,6 @@ public final class PreferenceStore {
 
     public static final String KEY_STATUS_BAR_NETWORK_SPEED_ENABLED = "systemui_statusbar_network_speed_enabled";
     public static final String KEY_STATUS_BAR_BATTERY_INFO_ENABLED = "systemui_statusbar_battery_info_enabled";
-    public static final String KEY_NAVIGATION_CUSTOM_ENABLED = "navigation_custom_enabled";
 
     // 仅用于校验跨进程日志广播来源，不属于功能开关。
     public static final String KEY_RUNTIME_LOG_TOKEN = "runtime_log_token";
@@ -120,8 +118,7 @@ public final class PreferenceStore {
             KEY_STATUS_BAR_MOBILE_DUAL_ROW_ENABLED,
             KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED,
             KEY_STATUS_BAR_NETWORK_SPEED_ENABLED,
-            KEY_STATUS_BAR_BATTERY_INFO_ENABLED,
-            KEY_NAVIGATION_CUSTOM_ENABLED
+            KEY_STATUS_BAR_BATTERY_INFO_ENABLED
     };
 
     // 0.1.x 的分类总开关没有实际行为。升级后仅用于重置时清理，绝不迁移为真实功能。
@@ -198,7 +195,13 @@ public final class PreferenceStore {
             "systemui_statusbar_network_speed_hide_unit",
             "systemui_statusbar_network_speed_clock_style",
             "systemui_statusbar_network_speed_icon",
-            "systemui_statusbar_battery_info_current_raw"
+            "systemui_statusbar_battery_info_current_raw",
+            "systemui_lockscreen_hide_clock",
+            "navigation_custom_enabled",
+            "navigation_custom_height_portrait",
+            "navigation_custom_height_landscape",
+            "navigation_custom_frame_height_portrait",
+            "navigation_custom_frame_height_landscape"
     };
 
     private PreferenceStore() {

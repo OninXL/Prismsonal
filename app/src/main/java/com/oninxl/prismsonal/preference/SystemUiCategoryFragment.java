@@ -3,13 +3,9 @@ package com.oninxl.prismsonal.preference;
 import androidx.preference.Preference;
 
 import com.oninxl.prismsonal.R;
-import com.oninxl.prismsonal.preference.systemui.LockScreenFragment;
-import com.oninxl.prismsonal.preference.systemui.NavigationBarFragment;
-import com.oninxl.prismsonal.preference.systemui.NotificationPanelFragment;
-import com.oninxl.prismsonal.preference.systemui.OtherSystemUiFragment;
 import com.oninxl.prismsonal.preference.systemui.StatusBarFragment;
 
-/** SystemUI 五个一级页的导航页。 */
+/** 系统界面设置只保留状态栏功能。 */
 public final class SystemUiCategoryFragment extends XmlPreferenceFragment {
     @Override
     protected int getPreferenceXml() {
@@ -24,20 +20,8 @@ public final class SystemUiCategoryFragment extends XmlPreferenceFragment {
     @Override
     public boolean onPreferenceTreeClick(Preference preference) {
         switch (preference.getKey()) {
-            case "systemui_lockscreen_page":
-                openPage(new LockScreenFragment());
-                return true;
             case "systemui_statusbar_page":
                 openPage(new StatusBarFragment());
-                return true;
-            case "systemui_navigation_page":
-                openPage(new NavigationBarFragment());
-                return true;
-            case "systemui_notification_page":
-                openPage(new NotificationPanelFragment());
-                return true;
-            case "systemui_other_page":
-                openPage(new OtherSystemUiFragment());
                 return true;
             default:
                 return super.onPreferenceTreeClick(preference);

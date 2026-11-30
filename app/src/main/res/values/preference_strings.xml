@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_status_title">模块状态</string>
     <string name="system_ui_category_title">系统界面美化</string>
-    <string name="system_ui_category_summary">针对 Android 17 SystemUI 的状态栏与导航栏功能；每项都有独立运行状态</string>
+    <string name="system_ui_category_summary">管理状态栏图标、信号、时钟和信息显示</string>
     <string name="performance_category_title">电池与性能调校</string>
     <string name="performance_category_summary">为避免安全风险，未验证设备前不会修改温控、充电或性能策略</string>
     <string name="debug_log_category_title">调试日志</string>
@@ -12,19 +12,8 @@
     <string name="reset_all_features_message">所有 SystemUI 与电池性能功能开关将恢复为关闭。日志文件不会删除。</string>
     <string name="reset">重置</string>
 
-    <string name="systemui_lockscreen_title">锁屏</string>
-    <string name="systemui_lockscreen_summary">暂不提供锁屏功能，保留一级入口</string>
     <string name="systemui_statusbar_title">状态栏</string>
     <string name="systemui_statusbar_summary">图标、移动网络、网速和设备信息均可独立验证</string>
-    <string name="systemui_navigation_title">导航栏</string>
-    <string name="systemui_navigation_summary">仅保留自定义导航栏高度与框架高度</string>
-    <string name="systemui_notification_title">通知和控制中心</string>
-    <string name="systemui_notification_summary">暂不提供功能，保留一级入口</string>
-    <string name="systemui_control_center_title">控制中心</string>
-    <string name="systemui_control_center_summary">暂不提供功能，保留一级入口</string>
-    <string name="systemui_other_title">其他 SystemUI 扩展</string>
-    <string name="systemui_other_summary">暂不提供功能，保留一级入口</string>
-    <string name="feature_not_implemented_summary">此功能尚未针对当前 Android 17 ROM 验证，因此不会显示为可启用项。</string>
 
     <string name="feature_restart_summary">配置同步完成后重启一次 SystemUI 或设备即可；“功能运行状态”会显示是否真实命中。</string>
     <string name="statusbar_clock_category_title">时钟</string>
@@ -40,7 +29,6 @@
     <string name="statusbar_hide_dnd_title">隐藏勿扰图标</string>
     <string name="statusbar_hide_volume_title">隐藏静音/音量图标</string>
     <string name="statusbar_hide_airplane_title">隐藏飞行模式图标</string>
-    <string name="lockscreen_hide_clock_title">隐藏锁屏时钟</string>
 
     <string name="statusbar_icons_title">图标管理</string>
     <string name="statusbar_icons_summary">隐藏指定状态栏图标；实际命中会写入运行状态</string>
@@ -125,12 +113,6 @@
     <string name="statusbar_right_margin_title">右边距 (dp)</string>
     <string name="statusbar_vertical_offset_title">垂直偏移 (dp)</string>
 
-    <string name="navigation_custom_title">自定义导航栏</string>
-    <string name="navigation_custom_enable_title">启用自定义导航栏尺寸</string>
-    <string name="navigation_height_portrait_title">竖屏导航栏高度 (百分比)</string>
-    <string name="navigation_height_landscape_title">横屏导航栏高度 (百分比)</string>
-    <string name="navigation_frame_height_portrait_title">竖屏导航栏框架高度 (百分比)</string>
-    <string name="navigation_frame_height_landscape_title">横屏导航栏框架高度 (百分比)</string>
 
     <string name="runtime_status_title">功能运行状态</string>
     <string name="runtime_status_summary">查看配置、Hook 安装和真实命中记录</string>

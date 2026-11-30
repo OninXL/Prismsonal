@@ -177,9 +177,6 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
         if (key == null) {
             return "";
         }
-        if (key.startsWith("navigation_custom_")) {
-            return "%";
-        }
         if (key.contains("text_size")) {
             return "sp";
         }
@@ -200,9 +197,6 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
     private static int defaultValueFor(String key, int fallback) {
         if (key == null) {
             return fallback;
-        }
-        if (key.startsWith("navigation_custom_")) {
-            return 100;
         }
         if ("systemui_statusbar_network_speed_interval".equals(key)) {
             return 2;
