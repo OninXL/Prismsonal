@@ -3,6 +3,7 @@ package com.oninxl.prismsonal.hook;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.BlendModeColorFilter;
 import android.graphics.Color;
@@ -23,7 +24,6 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.ImageView;
-import android.widget.TextView;
 
 import com.oninxl.prismsonal.ModuleEntry;
 import com.oninxl.prismsonal.util.PreferenceStore;
@@ -86,7 +86,7 @@ final class MobileSignalController {
             new WeakHashMap<>());
     private final Map<View, Boolean> watchedSignalViews = Collections.synchronizedMap(
             new WeakHashMap<>());
-    private final Map<Object, Set<ViewGroup>> tintFlowRoots = Collections.synchronizedMap(
+    private final Map<Object, MobileTintBinding> mobileTintBindings = Collections.synchronizedMap(
             new WeakHashMap<>());
     private final Map<ViewGroup, TintState> tintStates = Collections.synchronizedMap(
             new WeakHashMap<>());
@@ -94,6 +94,9 @@ final class MobileSignalController {
             new WeakHashMap<>());
     private final Map<View, Integer> systemDarkColors = Collections.synchronizedMap(
             new WeakHashMap<>());
+    private final Map<ImageView, Boolean> stockSignalLight = Collections.synchronizedMap(
+            new WeakHashMap<>());
+    private final Set<Class<?>> hookedTintBindings = ConcurrentHashMap.newKeySet();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable refreshRunnable = this::refreshDualRowsSafely;
 
@@ -131,10 +134,6 @@ final class MobileSignalController {
                     Class<?>[] types = method.getParameterTypes();
                     return types.length >= 3 && ImageView.class.isAssignableFrom(types[0]);
                 });
-        if (methods.isEmpty()) {
-            module.info("移动信号颜色：未找到原生信号着色入口，使用备用颜色来源");
-            return;
-        }
         for (Method method : methods) {
             hooks.interceptOnce("systemui.statusbar.mobile-signal.native-tint."
                     + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
@@ -146,7 +145,7 @@ final class MobileSignalController {
                         TintState state = parseTintTriple(chain.getArg(2));
                         if (state != null) {
                             nativeSignalTints.put(image, state);
-                            image.post(this::refreshDualRowsAsync);
+                            syncSignalColor(image);
                         }
                     }
                 }
@@ -173,8 +172,9 @@ final class MobileSignalController {
                 try {
                     Object[] arguments = chain.getArgs().toArray();
                     onMobileBound(arguments);
-                    if (arguments.length > 0 && arguments[0] instanceof ViewGroup && result != null) {
-                        registerTintFlow((ViewGroup) arguments[0], result);
+                    if (result != null && arguments.length > 0 && arguments[0] instanceof ViewGroup root
+                            && dualRowEnabled()) {
+                        registerTintBinding(root, result);
                     }
                 } catch (Throwable throwable) {
                     reportUnsupported("移动网络绑定参数不兼容: "
@@ -211,17 +211,6 @@ final class MobileSignalController {
                 return result;
             });
         }
-        for (String name : new String[]{"onDarkChanged", "onLightDarkTintChanged", "onDarkChangedWithContrast"}) {
-            for (Method method : SystemUiHooks.findDeclaredMethods(classLoader,
-                    MODERN_MOBILE_VIEW_CLASSES, name, ignored -> true)) {
-                hooks.interceptOnce("systemui.statusbar.mobile-signal.dark-state."
-                        + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
-                    Object result = chain.proceed();
-                    refreshDualRowsAsync();
-                    return result;
-                });
-            }
-        }
         List<Constructor<?>> constructors = SystemUiHooks.findDeclaredConstructors(classLoader,
                 MODERN_MOBILE_VIEW_CLASSES);
         for (Constructor<?> constructor : constructors) {
@@ -239,7 +228,7 @@ final class MobileSignalController {
         }
     }
 
-    /** ModernStatusBarMobileView inherits this callback from ModernStatusBarView. */
+    /** Older ROMs dispatch the complete palette in a single callback. */
     private void installDarkColorHook(ClassLoader classLoader) {
         final Method inAreas;
         final Method getTint;
@@ -279,7 +268,7 @@ final class MobileSignalController {
                             : (Boolean) inAreas.invoke(null, areas, signal) && intensity > 0f
                             ? darkColor : lightColor;
                     systemDarkColors.put(view, color);
-                    refreshDualRowsAsync();
+                    syncSignalColor((ImageView) signal);
                 } catch (Throwable throwable) {
                     reportRefreshFailure(throwable);
                 }
@@ -379,7 +368,7 @@ final class MobileSignalController {
                         Object result = chain.proceed();
                         if (chain.getThisObject() instanceof ImageView
                                 && subscriptionForSource((ImageView) chain.getThisObject()) != null) {
-                            refreshDualRowsAsync();
+                            syncSignalColor((ImageView) chain.getThisObject());
                         }
                         return result;
                     });
@@ -393,100 +382,80 @@ final class MobileSignalController {
                 Object result = chain.proceed();
                 if (chain.getThisObject() instanceof ImageView
                         && subscriptionForSource((ImageView) chain.getThisObject()) != null) {
-                    refreshDualRowsAsync();
+                    syncSignalColor((ImageView) chain.getThisObject());
                 }
                 return result;
             });
         }
     }
 
-    private void registerTintFlow(ViewGroup root, Object binding) {
-        Class<?> current = binding.getClass();
-        while (current != null && current != Object.class) {
-            for (Field field : current.getDeclaredFields()) {
+    private void registerTintBinding(ViewGroup root, Object binding) {
+        for (Class<?> type = binding.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
                 try {
                     field.setAccessible(true);
-                    Object value = field.get(binding);
-                    if (value == null || !value.getClass().getSimpleName().contains("StateFlow")) continue;
-                    TintState initial = readTintState(value);
+                    Object flow = field.get(binding);
+                    if (flow == null || !flow.getClass().getSimpleName().contains("StateFlow")) continue;
+                    Method getValue = flow.getClass().getMethod("getValue");
+                    TintState initial = parseTintTriple(getValue.invoke(flow));
                     if (initial == null) continue;
-                    synchronized (tintFlowRoots) {
-                        Set<ViewGroup> roots = tintFlowRoots.computeIfAbsent(value,
-                                ignored -> Collections.newSetFromMap(new WeakHashMap<>()));
-                        roots.add(root);
-                    }
-                    tintStates.put(root, initial);
-                    applyTintStateToSurface(root, initial);
-                    hookTintFlowUpdates(value.getClass());
-                    refreshDualRowsAsync();
+                    mobileTintBindings.put(binding, new MobileTintBinding(root, flow, getValue));
+                    updateBoundTint(root, initial);
+                    hookBindingTintCallbacks(binding.getClass());
                     return;
-                } catch (Throwable ignored) {
-                    // A binding can contain inaccessible implementation fields; inspect the rest.
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // Inspect the remaining binding fields on this ROM.
                 }
             }
-            current = current.getSuperclass();
         }
     }
 
-    private void hookTintFlowUpdates(Class<?> flowClass) {
-        Class<?> current = flowClass;
-        while (current != null && current != Object.class) {
-            for (Method method : current.getDeclaredMethods()) {
-                String name = method.getName();
-                if (!("setValue".equals(name) || "updateState".equals(name)
-                        || "compareAndSet".equals(name)) || method.getParameterCount() < 1) continue;
-                String id = "systemui.statusbar.mobile-signal.tint-flow."
-                        + Integer.toHexString(method.toGenericString().hashCode());
-                hooks.interceptOnce(id, method, chain -> {
+    private void hookBindingTintCallbacks(Class<?> bindingClass) {
+        if (!hookedTintBindings.add(bindingClass)) return;
+        // These callbacks write the binding's tint state before its drawable collector runs.
+        for (String name : new String[]{"onDarkChanged", "onIconTintChanged"}) {
+            try {
+                Method method = "onDarkChanged".equals(name)
+                        ? bindingClass.getMethod(name, int.class, boolean.class, boolean.class)
+                        : bindingClass.getMethod(name, int.class, int.class);
+                if (method.getDeclaringClass().isInterface()) continue;
+                hooks.interceptOnce("systemui.statusbar.mobile-signal.binding-tint."
+                        + Integer.toHexString(method.toGenericString().hashCode()), method, chain -> {
                     Object result = chain.proceed();
-                    updateTintFlow(chain.getThisObject());
+                    MobileTintBinding tintBinding = mobileTintBindings.get(chain.getThisObject());
+                    if (tintBinding != null) {
+                        ViewGroup root = tintBinding.root.get();
+                        Object flow = tintBinding.flow.get();
+                        if (root != null && flow != null) {
+                            try {
+                                TintState state = parseTintTriple(tintBinding.getValue.invoke(flow));
+                                if (state != null) updateBoundTint(root, state);
+                            } catch (ReflectiveOperationException | RuntimeException throwable) {
+                                reportRefreshFailure(throwable);
+                            }
+                        }
+                    }
                     return result;
                 });
-            }
-            current = current.getSuperclass();
-        }
-    }
-
-    private void updateTintFlow(Object flow) {
-        TintState state = readTintState(flow);
-        if (state == null) return;
-        Set<ViewGroup> roots;
-        synchronized (tintFlowRoots) {
-            Set<ViewGroup> registered = tintFlowRoots.get(flow);
-            roots = registered == null ? Collections.emptySet() : new java.util.HashSet<>(registered);
-        }
-        for (ViewGroup root : roots) {
-            if (root != null) {
-                tintStates.put(root, state);
-                applyTintStateToSurface(root, state);
+            } catch (NoSuchMethodException ignored) {
+                // Older binders can color the ImageView directly.
             }
         }
-        if (!roots.isEmpty()) refreshDualRowsAsync();
     }
 
-    private void applyTintStateToSurface(ViewGroup source, TintState state) {
-        for (RootBinding binding : rootSnapshot()) {
-            ViewGroup root = binding.root.get();
-            if (root != null && isSameSurface(source, root)) tintStates.put(root, state);
-        }
+    private void updateBoundTint(ViewGroup root, TintState state) {
+        tintStates.put(root, state);
+        View signal = findNamedView(root, "mobile_signal");
+        if (signal instanceof ImageView) syncSignalColor((ImageView) signal);
     }
 
-    private TintState findTintStateForSurface(View root) {
-        synchronized (tintStates) {
-            for (Map.Entry<ViewGroup, TintState> entry : tintStates.entrySet()) {
-                if (entry.getKey() != null && isSameSurface(root, entry.getKey())) return entry.getValue();
-            }
+    private void syncSignalColor(ImageView signal) {
+        if (Looper.myLooper() != mainHandler.getLooper()) {
+            mainHandler.post(() -> syncSignalColor(signal));
+            return;
         }
-        return null;
-    }
-
-    private static TintState readTintState(Object flow) {
-        try {
-            Object triple = flow.getClass().getMethod("getValue").invoke(flow);
-            return parseTintTriple(triple);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        DualRowBinding binding = dualRows.get(signal);
+        if (binding != null) binding.drawable.updateColor(resolveTint(binding));
     }
 
     private static TintState parseTintTriple(Object triple) {
@@ -580,8 +549,6 @@ final class MobileSignalController {
             systemUiContext = context.getApplicationContext();
             if (systemUiContext == null) systemUiContext = context;
         }
-        TintState existingTint = findTintStateForSurface(root);
-        if (existingTint != null) tintStates.put(root, existingTint);
         if (hideOnWifiEnabled()) registerNetworkCallback();
         synchronized (boundRoots) {
             for (int i = boundRoots.size() - 1; i >= 0; i--) {
@@ -698,12 +665,15 @@ final class MobileSignalController {
         if (subId == null) {
             return;
         }
-        Integer level = levelFromResource(source, resourceId);
+        String name = resourceName(source, resourceId);
+        rememberStockSignalColor(source, name);
+        Integer level = resourceId == 0 ? Integer.valueOf(0) : levelFromResourceName(name);
         if (level != null) {
             signalLevels.put(subId, level);
         }
         rememberStockDrawable(source, source.getDrawable());
         restoreCombinedDrawable(source);
+        syncSignalColor(source);
         refreshDualRowsAsync();
     }
 
@@ -751,17 +721,9 @@ final class MobileSignalController {
         }
     }
 
-    private static Integer levelFromResource(ImageView source, int resourceId) {
-        if (resourceId == 0) {
-            return 0;
-        }
-        String entryName;
-        try {
-            entryName = source.getResources().getResourceEntryName(resourceId);
-        } catch (Throwable ignored) {
-            return null;
-        }
-        String name = entryName == null ? "" : entryName.toLowerCase(Locale.ROOT);
+    private static Integer levelFromResourceName(String entryName) {
+        if (entryName == null) return null;
+        String name = entryName.toLowerCase(Locale.ROOT);
         if (!name.contains("signal") && !name.contains("mobile") && !name.contains("cell")) {
             return null;
         }
@@ -778,6 +740,15 @@ final class MobileSignalController {
             level = Integer.parseInt(tokens.group(1));
         }
         return level < 0 ? null : normalizeSignalLevel(level);
+    }
+
+    private static String resourceName(View view, int resourceId) {
+        if (resourceId == 0) return null;
+        try {
+            return view.getResources().getResourceEntryName(resourceId);
+        } catch (Resources.NotFoundException ignored) {
+            return null;
+        }
     }
 
     private void refreshDualRowsAsync() {
@@ -905,8 +876,9 @@ final class MobileSignalController {
     private static boolean isSameSurface(View first, View second) {
         View firstContainer = iconContainer(first);
         View secondContainer = iconContainer(second);
-        if (firstContainer != null && secondContainer != null) return firstContainer == secondContainer;
-        return first.getRootView() == second.getRootView();
+        if (firstContainer != null || secondContainer != null) return firstContainer == secondContainer;
+        ViewParent parent = first.getParent();
+        return parent != null && parent == second.getParent();
     }
 
     private static View iconContainer(View view) {
@@ -974,8 +946,7 @@ final class MobileSignalController {
         DualRowBinding binding = new DualRowBinding(primarySubId, secondarySubId, primaryRoot, secondaryRoot,
                 primarySignal, secondarySignal, new DualSignalDrawable(primarySignal),
                 primarySignal.getDrawable(),
-                subscriptionOrder(primarySubId) > subscriptionOrder(secondarySubId),
-                isControlCenter(primarySignal));
+                subscriptionOrder(primarySubId) > subscriptionOrder(secondarySubId));
         synchronized (dualRows) {
             dualRows.put(primarySignal, binding);
         }
@@ -1009,16 +980,9 @@ final class MobileSignalController {
         int primaryLevel = signalLevel(binding.primarySubId, binding.primarySignal);
         int secondaryLevel = signalLevel(binding.secondarySubId, binding.secondarySignal);
         boolean reversed = binding.reversed;
-        // Control center has its own icon group and date, separate from the status bar clock.
-        boolean controlCenter = binding.controlCenter;
-        Integer clockColor = referenceTextColor(binding);
-        if (clockColor == null && controlCenter) clockColor = networkSpeedColor(binding.primarySignal);
-        if (clockColor == null) clockColor = systemColor(binding.primarySignal);
-        if (clockColor == null) clockColor = nativeSignalColor(binding.primarySignal);
-        if (clockColor == null && !controlCenter) clockColor = networkSpeedColor(binding.primarySignal);
-        binding.drawable.update(reversed ? secondaryLevel : primaryLevel,
-                reversed ? primaryLevel : secondaryLevel,
-                clockColor != null ? clockColor : resolveTint(binding), clockColor != null);
+        binding.drawable.updateColor(resolveTint(binding));
+        binding.drawable.updateLevels(reversed ? secondaryLevel : primaryLevel,
+                reversed ? primaryLevel : secondaryLevel);
         applyingCombinedDrawable.set(Boolean.TRUE);
         try {
             if (binding.primarySignal.getDrawable() != binding.drawable) {
@@ -1040,7 +1004,9 @@ final class MobileSignalController {
 
     private void refreshInitialSignalLevel(ImageView source, int subId) {
         Integer resourceId = getIntField(source, "mResource");
-        Integer resourceLevel = resourceId == null ? null : levelFromResource(source, resourceId);
+        String name = resourceId == null ? null : resourceName(source, resourceId);
+        rememberStockSignalColor(source, name);
+        Integer resourceLevel = levelFromResourceName(name);
         if (resourceLevel != null) {
             signalLevels.putIfAbsent(subId, resourceLevel);
             return;
@@ -1133,92 +1099,33 @@ final class MobileSignalController {
         return id == 0 ? null : root.findViewById(id);
     }
 
-    private static int resolveTint(ImageView source) {
-        ColorStateList tint = source.getImageTintList();
-        if (tint != null) return tint.getColorForState(source.getDrawableState(), tint.getDefaultColor());
-        ColorFilter filter = source.getColorFilter();
-        if (filter instanceof BlendModeColorFilter) return ((BlendModeColorFilter) filter).getColor();
-        Integer filteredColor = getIntField(filter, "mColor");
-        if (filteredColor != null) return filteredColor;
-        View clock = findNamedView(source.getRootView(), "clock");
-        return clock instanceof TextView ? ((TextView) clock).getCurrentTextColor() : Color.WHITE;
-    }
-
-    /** The battery/temperature indicator uses this same live status-bar clock color. */
-    private static Integer referenceTextColor(DualRowBinding binding) {
-        TextView text = binding.colorReference == null ? null : binding.colorReference.get();
-        if (text == null || !text.isAttachedToWindow()) {
-            View root = binding.primarySignal.getRootView();
-            View found = root == null ? null : findNamedView(root,
-                    binding.controlCenter ? "normal_control_center_date_view" : "clock");
-            text = found instanceof TextView ? (TextView) found : null;
-            binding.colorReference = text == null ? null : new WeakReference<>(text);
+    private void rememberStockSignalColor(ImageView source, String name) {
+        if (name == null) return;
+        if (name.contains("_dark")) {
+            stockSignalLight.put(source, false);
+        } else if (name.contains("_light") || name.startsWith("stat_sys_signal_")) {
+            stockSignalLight.put(source, true);
         }
-        return text != null && (!binding.controlCenter || text.isShown())
-                ? text.getCurrentTextColor() : null;
-    }
-
-    private static boolean isControlCenter(View view) {
-        View current = view;
-        while (current != null) {
-            if (current.getClass().getName().toLowerCase(java.util.Locale.ROOT)
-                    .contains("controlcenter")) {
-                return true;
-            }
-            ViewParent parent = current.getParent();
-            current = parent instanceof View ? (View) parent : null;
-        }
-        return false;
-    }
-
-    private static Integer networkSpeedColor(View view) {
-        View container = iconContainer(view);
-        return container == null ? null : findNetworkSpeedColor(container);
-    }
-
-    private static Integer findNetworkSpeedColor(View view) {
-        if (view.getClass().getSimpleName().contains("NetworkSpeedView")) {
-            Object number = getFieldValue(view, "mNetworkSpeedNumberText");
-            if (number instanceof TextView && ((TextView) number).isShown()) {
-                return ((TextView) number).getCurrentTextColor();
-            }
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                Integer color = findNetworkSpeedColor(group.getChildAt(i));
-                if (color != null) return color;
-            }
-        }
-        return null;
-    }
-
-    private Integer systemColor(View view) {
-        View current = view;
-        while (current != null) {
-            Integer color = systemDarkColors.get(current);
-            if (color != null) return color;
-            ViewParent parent = current.getParent();
-            current = parent instanceof View ? (View) parent : null;
-        }
-        return null;
-    }
-
-    private Integer nativeSignalColor(ImageView view) {
-        TintState state = nativeSignalTints.get(view);
-        if (state == null) return null;
-        if (state.useTint && Color.alpha(state.color) != 0) return state.color;
-        return state.isLight ? Color.WHITE : Color.rgb(32, 32, 32);
     }
 
     private int resolveTint(DualRowBinding binding) {
-        TintState tint = tintStates.get(binding.primaryRoot);
-        if (tint == null) tint = tintStates.get(binding.secondaryRoot);
-        if (tint != null) {
-            if (tint.useTint && tint.color != 0) return tint.color;
-            return tint.isLight ? Color.WHITE : Color.rgb(32, 32, 32);
+        ImageView signal = binding.primarySignal;
+        TintState state = tintStates.get(binding.primaryRoot);
+        if (state == null) state = nativeSignalTints.get(signal);
+        if (state != null) {
+            if (state.useTint && Color.alpha(state.color) != 0) return state.color;
+            return state.isLight ? Color.WHITE : Color.rgb(32, 32, 32);
         }
-        return resolveTint(binding.primarySignal);
+        Integer systemColor = systemDarkColors.get(binding.primaryRoot);
+        if (systemColor != null) return systemColor;
+
+        ColorStateList tint = signal.getImageTintList();
+        if (tint != null) return tint.getColorForState(signal.getDrawableState(), tint.getDefaultColor());
+        ColorFilter filter = signal.getColorFilter();
+        if (filter instanceof BlendModeColorFilter) return ((BlendModeColorFilter) filter).getColor();
+        Integer filteredColor = getIntField(filter, "mColor");
+        if (filteredColor != null) return filteredColor;
+        return Boolean.FALSE.equals(stockSignalLight.get(signal)) ? Color.rgb(32, 32, 32) : Color.WHITE;
     }
 
     private void reportObserved(String featureKey, String detail) {
@@ -1307,6 +1214,18 @@ final class MobileSignalController {
         }
     }
 
+    private static final class MobileTintBinding {
+        final WeakReference<ViewGroup> root;
+        final WeakReference<Object> flow;
+        final Method getValue;
+
+        MobileTintBinding(ViewGroup root, Object flow, Method getValue) {
+            this.root = new WeakReference<>(root);
+            this.flow = new WeakReference<>(flow);
+            this.getValue = getValue;
+        }
+    }
+
     private static final class TintState {
         final boolean useTint;
         final boolean isLight;
@@ -1328,15 +1247,13 @@ final class MobileSignalController {
         final ImageView secondarySignal;
         final DualSignalDrawable drawable;
         final boolean reversed;
-        final boolean controlCenter;
-        WeakReference<TextView> colorReference;
         Drawable primaryStockDrawable;
         ViewTreeObserver.OnPreDrawListener listener;
 
         DualRowBinding(int primarySubId, int secondarySubId, ViewGroup primaryRoot, ViewGroup secondaryRoot,
                 ImageView primarySignal, ImageView secondarySignal,
                 DualSignalDrawable drawable, Drawable primaryStockDrawable,
-                boolean reversed, boolean controlCenter) {
+                boolean reversed) {
             this.primarySubId = primarySubId;
             this.secondarySubId = secondarySubId;
             this.primaryRoot = primaryRoot;
@@ -1346,7 +1263,6 @@ final class MobileSignalController {
             this.drawable = drawable;
             this.primaryStockDrawable = primaryStockDrawable;
             this.reversed = reversed;
-            this.controlCenter = controlCenter;
         }
     }
 
@@ -1360,8 +1276,6 @@ final class MobileSignalController {
         private int lowerLevel;
         private int tint = Color.WHITE;
         private int alpha = 255;
-        private ColorFilter colorFilter;
-        private boolean useClockColor;
 
         DualSignalDrawable(ImageView source) {
             Drawable sourceDrawable = source.getDrawable();
@@ -1375,17 +1289,18 @@ final class MobileSignalController {
                     : (source.getMeasuredHeight() > 0 ? source.getMeasuredHeight() : fallback);
         }
 
-        void update(int upper, int lower, int color, boolean clockColor) {
+        void updateLevels(int upper, int lower) {
             upper = normalizeSignalLevel(upper);
             lower = normalizeSignalLevel(lower);
-            if (upperLevel == upper && lowerLevel == lower && tint == color
-                    && useClockColor == clockColor) {
-                return;
-            }
+            if (upperLevel == upper && lowerLevel == lower) return;
             upperLevel = upper;
             lowerLevel = lower;
+            invalidateSelf();
+        }
+
+        void updateColor(int color) {
+            if (tint == color) return;
             tint = color;
-            useClockColor = clockColor;
             invalidateSelf();
         }
 
@@ -1412,15 +1327,14 @@ final class MobileSignalController {
             paint.setColor(Color.rgb(Color.red(tint), Color.green(tint), Color.blue(tint)));
             paint.setAlpha(Math.round(alpha * (active ? 0.90f : 0.36f)
                     * (Color.alpha(tint) / 255f)));
-            // ImageView may reapply the stock icon's stale filter after setImageDrawable.
-            // A live clock color already contains the final status-bar color.
-            paint.setColorFilter(useClockColor ? null : colorFilter);
             float radius = Math.max(0.5f, Math.min(3f * scaleX, 3f * scaleY));
             canvas.drawRoundRect(new RectF(left, top, right, bottom), radius, radius, paint);
         }
 
         @Override public void setAlpha(int value) { alpha = value; invalidateSelf(); }
-        @Override public void setColorFilter(ColorFilter filter) { colorFilter = filter; invalidateSelf(); }
+        // The binding tint already includes the system color. ImageView can reapply its previous tint.
+        @Override public void setTintList(ColorStateList colors) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
         @Override public int getIntrinsicWidth() { return intrinsicWidth; }
         @Override public int getIntrinsicHeight() { return intrinsicHeight; }

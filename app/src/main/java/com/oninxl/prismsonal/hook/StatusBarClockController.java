@@ -55,10 +55,15 @@ final class StatusBarClockController {
         for (Method target : targets) {
             target.setAccessible(true);
             hooks.interceptOnce("systemui.statusbar.clock." + target.getDeclaringClass().getName(), target, chain -> {
-                Object result = chain.proceed();
-                if (chain.getThisObject() instanceof TextView) {
-                    updateClock((TextView) chain.getThisObject(), target);
+                if (!(chain.getThisObject() instanceof TextView clock)) return chain.proceed();
+                ClockState state = getClockState(clock, target);
+                if (state == null) return chain.proceed();
+                if (showSeconds()) {
+                    updateClock(clock, state, true);
+                    return null;
                 }
+                Object result = chain.proceed();
+                updateClock(clock, state, false);
                 return result;
             });
         }
@@ -80,18 +85,33 @@ final class StatusBarClockController {
         }
     }
 
-    private void updateClock(TextView clock, Method updateTime) {
-        if (!"clock".equals(getResourceName(clock))) return;
+    private ClockState getClockState(TextView clock, Method updateTime) {
         ClockState state = clocks.get(clock);
-        if (state == null) {
-            state = new ClockState(clock, updateTime);
-            clocks.put(clock, state);
-            ClockState captured = state;
-            clock.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(View view) { scheduleTick(clock, captured); }
-                @Override public void onViewDetachedFromWindow(View view) { clock.removeCallbacks(captured.tick); }
-            });
-        }
+        if (state != null) return state;
+        String name = getResourceName(clock);
+        boolean statusBar = "clock".equals(name);
+        // HyperOS scales big_time into the status bar position during the shade animation.
+        if (!statusBar && !"big_time".equals(name)) return null;
+        ClockState newState = new ClockState(clock, updateTime, statusBar);
+        clocks.put(clock, newState);
+        clock.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                updateClock(clock, newState, showSeconds());
+            }
+            @Override public void onViewDetachedFromWindow(View view) {
+                clock.removeCallbacks(newState.tick);
+            }
+        });
+        return newState;
+    }
+
+    private void updateClock(TextView clock, ClockState state, boolean seconds) {
+        if (state.statusBar) applyStatusBarStyle(clock, state);
+        if (seconds) renderSeconds(clock, state);
+        scheduleTick(clock, state, seconds);
+    }
+
+    private void applyStatusBarStyle(TextView clock, ClockState state) {
         int size = RemotePreferenceReader.getInt(module, "systemui_statusbar_clock_text_size", DEFAULT_TEXT_SIZE_SP);
         float sizePx = size == DEFAULT_TEXT_SIZE_SP ? state.textSizePx
                 : TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size,
@@ -100,8 +120,6 @@ final class StatusBarClockController {
         Typeface typeface = RemotePreferenceReader.isEnabled(module, "systemui_statusbar_clock_bold")
                 ? state.boldTypeface : state.typeface;
         if (!typeface.equals(clock.getTypeface())) clock.setTypeface(typeface);
-        if (showSeconds()) renderSeconds(clock, state);
-        scheduleTick(clock, state);
         if (observedFeatures.add(PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED)) {
             module.info("功能命中: " + PreferenceStore.KEY_STATUS_BAR_CLOCK_CUSTOM_ENABLED + "；状态栏时钟样式已应用");
         }
@@ -127,9 +145,9 @@ final class StatusBarClockController {
         if (!TextUtils.equals(clock.getText(), text)) clock.setText(text);
     }
 
-    private void scheduleTick(TextView clock, ClockState state) {
+    private void scheduleTick(TextView clock, ClockState state, boolean seconds) {
         clock.removeCallbacks(state.tick);
-        if (clock.isAttachedToWindow() && showSeconds()) {
+        if (clock.isAttachedToWindow() && seconds) {
             clock.postOnAnimationDelayed(state.tick, 1000 - System.currentTimeMillis() % 1000);
         }
     }
@@ -153,24 +171,26 @@ final class StatusBarClockController {
         final Typeface typeface;
         final Typeface boldTypeface;
         final Method updateTime;
+        final boolean statusBar;
         final Runnable tick;
         SimpleDateFormat formatter;
         String pattern;
         Locale locale;
         TimeZone timeZone;
 
-        ClockState(TextView clock, Method updateTime) {
+        ClockState(TextView clock, Method updateTime, boolean statusBar) {
             textSizePx = clock.getTextSize();
             typeface = clock.getTypeface() == null ? Typeface.DEFAULT : clock.getTypeface();
             boldTypeface = Typeface.create(typeface, Typeface.BOLD);
             this.updateTime = updateTime;
+            this.statusBar = statusBar;
             WeakReference<TextView> reference = new WeakReference<>(clock);
             tick = () -> {
                 TextView view = reference.get();
                 if (view == null || !view.isAttachedToWindow() || !showSeconds()) return;
                 PowerManager power = view.getContext().getSystemService(PowerManager.class);
-                if (view.isShown() && (power == null || power.isInteractive())) renderSeconds(view, this);
-                scheduleTick(view, this);
+                if (power == null || power.isInteractive()) renderSeconds(view, this);
+                scheduleTick(view, this, true);
             };
         }
     }
