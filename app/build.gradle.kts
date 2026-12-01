@@ -12,8 +12,9 @@ android {
         applicationId = "com.oninxl.prismsonal"
         minSdk = 35
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.5.0"
+        resValue("string", "settings_version", "v${versionName}")
     }
 
     buildTypes {

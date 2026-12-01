@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <Preference android:key="systemui_statusbar_icons_page" android:title="@string/statusbar_icons_title" android:summary="@string/statusbar_icons_summary" />
-    <Preference android:key="systemui_statusbar_mobile_page" android:title="@string/statusbar_mobile_title" android:summary="@string/statusbar_mobile_summary" />
-    <Preference android:key="systemui_statusbar_network_speed_page" android:title="@string/statusbar_network_speed_title" android:summary="@string/statusbar_network_speed_summary" />
-    <Preference android:key="systemui_statusbar_clock_page" android:title="@string/statusbar_clock_title" android:summary="@string/statusbar_clock_summary" />
-    <Preference android:key="systemui_statusbar_battery_info_page" android:title="@string/statusbar_battery_info_title" android:summary="@string/statusbar_battery_info_summary" />
-</PreferenceScreen>

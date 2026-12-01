@@ -1,4 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <Preference android:key="systemui_statusbar_page" android:title="@string/systemui_statusbar_title" android:summary="@string/systemui_statusbar_summary" />
+
+    <Preference
+        android:key="systemui_statusbar_icons_page"
+        android:icon="@drawable/ic_settings_grid"
+        android:title="@string/statusbar_icons_title"
+        android:summary="@string/statusbar_icons_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="systemui_statusbar_mobile_page"
+        android:icon="@drawable/ic_settings_signal"
+        android:title="@string/statusbar_mobile_title"
+        android:summary="@string/statusbar_mobile_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="systemui_statusbar_network_speed_page"
+        android:icon="@drawable/ic_settings_speed"
+        android:title="@string/statusbar_network_speed_title"
+        android:summary="@string/statusbar_network_speed_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="systemui_statusbar_clock_page"
+        android:icon="@drawable/ic_settings_clock"
+        android:title="@string/statusbar_clock_title"
+        android:summary="@string/statusbar_clock_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="systemui_statusbar_battery_info_page"
+        android:icon="@drawable/ic_settings_battery"
+        android:title="@string/statusbar_battery_info_title"
+        android:summary="@string/statusbar_battery_info_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
 </PreferenceScreen>

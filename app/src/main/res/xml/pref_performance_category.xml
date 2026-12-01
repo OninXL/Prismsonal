@@ -1,7 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <Preference android:key="performance_charging_page" android:title="@string/performance_charging_title" android:summary="@string/performance_charging_summary" />
-    <Preference android:key="performance_thermal_page" android:title="@string/performance_thermal_title" android:summary="@string/performance_thermal_summary" />
-    <Preference android:key="performance_power_saver_page" android:title="@string/performance_power_saver_title" android:summary="@string/performance_power_saver_summary" />
-    <Preference android:key="performance_mode_page" android:title="@string/performance_mode_title" android:summary="@string/performance_mode_summary" />
+
+    <Preference
+        android:key="performance_charging_page"
+        android:icon="@drawable/ic_settings_charge"
+        android:title="@string/performance_charging_title"
+        android:summary="@string/performance_charging_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="performance_thermal_page"
+        android:icon="@drawable/ic_settings_thermal"
+        android:title="@string/performance_thermal_title"
+        android:summary="@string/performance_thermal_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="performance_power_saver_page"
+        android:icon="@drawable/ic_settings_saver"
+        android:title="@string/performance_power_saver_title"
+        android:summary="@string/performance_power_saver_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
+
+    <Preference
+        android:key="performance_mode_page"
+        android:icon="@drawable/ic_settings_tune"
+        android:title="@string/performance_mode_title"
+        android:summary="@string/performance_mode_summary"
+        android:widgetLayout="@layout/settings_navigation_widget" />
 </PreferenceScreen>

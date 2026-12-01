@@ -1,34 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <Preference
-        android:key="view_runtime_status"
-        android:title="@string/runtime_status_title"
-        android:summary="@string/runtime_status_summary" />
 
-    <PreferenceCategory android:title="@string/system_ui_category_title">
+    <PreferenceCategory android:title="@string/settings_functions">
+
         <Preference
             android:key="navigate_system_ui"
+            android:icon="@drawable/ic_settings_interface"
             android:title="@string/system_ui_category_title"
-            android:summary="@string/system_ui_category_summary" />
-    </PreferenceCategory>
+            android:summary="@string/system_ui_category_summary"
+            android:widgetLayout="@layout/settings_navigation_widget" />
 
-    <PreferenceCategory android:title="@string/performance_category_title">
         <Preference
             android:key="navigate_performance"
+            android:icon="@drawable/ic_settings_performance"
             android:title="@string/performance_category_title"
-            android:summary="@string/performance_category_summary" />
+            android:summary="@string/performance_category_summary"
+            android:widgetLayout="@layout/settings_navigation_widget" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/debug_log_category_title">
+    <PreferenceCategory android:title="@string/settings_tools">
+
+        <Preference
+            android:key="view_runtime_status"
+            android:icon="@drawable/ic_settings_status"
+            android:title="@string/runtime_status_title"
+            android:summary="@string/runtime_status_summary"
+            android:widgetLayout="@layout/settings_navigation_widget" />
+
         <Preference
             android:key="navigate_debug_logs"
+            android:icon="@drawable/ic_settings_logs"
             android:title="@string/debug_log_category_title"
-            android:summary="@string/debug_log_category_summary" />
-    </PreferenceCategory>
+            android:summary="@string/debug_log_category_summary"
+            android:widgetLayout="@layout/settings_navigation_widget" />
 
-    <PreferenceCategory android:title="@string/reset_all_features_title">
         <Preference
             android:key="reset_all_features"
+            android:icon="@drawable/ic_settings_reset"
             android:title="@string/reset_all_features_title"
             android:summary="@string/reset_all_features_summary" />
     </PreferenceCategory>

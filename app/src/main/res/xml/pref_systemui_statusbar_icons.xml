@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:layout="@layout/settings_note"
+        android:selectable="false"
+        android:summary="@string/feature_restart_summary" />
+
     <PreferenceCategory android:title="@string/statusbar_icons_network_category">
-        <SwitchPreferenceCompat android:key="systemui_statusbar_swap_wifi_mobile" android:title="@string/statusbar_swap_wifi_mobile_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wifi_standard" android:title="@string/statusbar_hide_wifi_standard_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_hotspot" android:title="@string/statusbar_hide_hotspot_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_airplane" android:title="@string/statusbar_hide_airplane_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_swap_wifi_mobile" android:title="@string/statusbar_swap_wifi_mobile_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_wifi_standard" android:title="@string/statusbar_hide_wifi_standard_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_hotspot" android:title="@string/statusbar_hide_hotspot_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_airplane" android:title="@string/statusbar_hide_airplane_title" android:defaultValue="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/statusbar_icons_privacy_category">
         <SwitchPreferenceCompat android:key="systemui_statusbar_bluetooth_battery_only" android:title="@string/statusbar_bluetooth_battery_only_title" android:summary="@string/statusbar_bluetooth_battery_only_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_location" android:title="@string/statusbar_hide_location_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_microphone" android:title="@string/statusbar_hide_microphone_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_location" android:title="@string/statusbar_hide_location_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_microphone" android:title="@string/statusbar_hide_microphone_title" android:defaultValue="false" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/statusbar_icons_status_category">
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_nfc" android:title="@string/statusbar_hide_nfc_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_vpn" android:title="@string/statusbar_hide_vpn_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_volume" android:title="@string/statusbar_hide_volume_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_dnd" android:title="@string/statusbar_hide_dnd_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
-        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_stealth" android:title="@string/statusbar_hide_stealth_title" android:summary="@string/feature_restart_summary" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_nfc" android:title="@string/statusbar_hide_nfc_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_vpn" android:title="@string/statusbar_hide_vpn_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_volume" android:title="@string/statusbar_hide_volume_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_dnd" android:title="@string/statusbar_hide_dnd_title" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="systemui_statusbar_hide_stealth" android:title="@string/statusbar_hide_stealth_title" android:defaultValue="false" />
     </PreferenceCategory>
 </PreferenceScreen>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="settings_background">#111B28</color>
+    <color name="settings_surface">#192737</color>
+    <color name="settings_primary">#A9CBFF</color>
+    <color name="settings_text">#E7EFFB</color>
+    <color name="settings_secondary_text">#B4C4D9</color>
+    <color name="settings_icon_background">#233D61</color>
+    <color name="settings_stroke">#2A3B51</color>
+    <color name="settings_ripple">#2CA9CBFF</color>
+    <color name="settings_disabled_text">#8696AD</color>
+    <color name="settings_switch_off">#8498B2</color>
+    <color name="settings_switch_off_track">#435771</color>
+    <bool name="settings_light_system_bars">false</bool>
+</resources>

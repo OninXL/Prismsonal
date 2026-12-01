@@ -23,6 +23,11 @@ public final class MainSettingsFragment extends XmlPreferenceFragment {
     }
 
     @Override
+    protected boolean isHomePage() {
+        return true;
+    }
+
+    @Override
     public boolean onPreferenceTreeClick(Preference preference) {
         String key = preference.getKey();
         if ("view_runtime_status".equals(key)) {

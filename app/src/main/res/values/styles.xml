@@ -1,9 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Prismsonal" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="colorPrimary">#1565C0</item>
-        <item name="colorPrimaryDark">#0D47A1</item>
-        <item name="colorAccent">#1565C0</item>
-        <item name="android:windowLightStatusBar">true</item>
+    <style name="Theme.Prismsonal" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/settings_primary</item>
+        <item name="colorAccent">@color/settings_primary</item>
+        <item name="android:colorAccent">@color/settings_primary</item>
+        <item name="android:windowBackground">@null</item>
+        <item name="android:windowSplashScreenBackground">@color/settings_background</item>
+        <item name="android:colorBackground">@color/settings_background</item>
+        <item name="android:windowLightStatusBar">@bool/settings_light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/settings_light_system_bars</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="colorControlHighlight">@color/settings_ripple</item>
+        <item name="preferenceTheme">@style/PreferenceTheme.Prismsonal</item>
+        <item name="alertDialogTheme">@style/Theme.Prismsonal.Dialog</item>
+    </style>
+
+    <style name="Theme.Prismsonal.Dialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="colorAccent">@color/settings_primary</item>
+        <item name="android:colorAccent">@color/settings_primary</item>
+        <item name="android:colorBackground">@color/settings_surface</item>
+        <item name="android:textColorPrimary">@color/settings_title_color</item>
+        <item name="android:textColorSecondary">@color/settings_summary_color</item>
+    </style>
+
+    <style name="PreferenceTheme.Prismsonal" parent="PreferenceThemeOverlay">
+        <item name="preferenceFragmentCompatStyle">@style/PreferenceFragment.Prismsonal</item>
+        <item name="preferenceStyle">@style/Preference.Prismsonal</item>
+        <item name="preferenceCategoryStyle">@style/Preference.Category.Prismsonal</item>
+        <item name="dialogPreferenceStyle">@style/Preference.DialogPreference.Prismsonal</item>
+        <item name="seekBarPreferenceStyle">@style/Preference.SeekBarPreference.Prismsonal</item>
+        <item name="switchPreferenceCompatStyle">@style/Preference.SwitchPreferenceCompat.Prismsonal</item>
+        <item name="android:scrollbars">none</item>
+    </style>
+
+    <style name="PreferenceFragment.Prismsonal" parent="PreferenceFragment.Material">
+        <item name="android:layout">@layout/settings_page</item>
+        <item name="android:divider">@null</item>
+    </style>
+    <style name="Preference.Prismsonal" parent="Preference.Material">
+        <item name="android:layout">@layout/settings_preference</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+    <style name="Preference.Category.Prismsonal" parent="Preference.Category.Material">
+        <item name="android:layout">@layout/settings_section</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+    <style name="Preference.DialogPreference.Prismsonal" parent="Preference.DialogPreference.Material">
+        <item name="android:layout">@layout/settings_preference</item>
+        <item name="android:widgetLayout">@layout/settings_value_widget</item>
+        <item name="singleLineTitle">false</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+    <style name="Preference.SwitchPreferenceCompat.Prismsonal" parent="Preference.SwitchPreferenceCompat.Material">
+        <item name="android:layout">@layout/settings_preference</item>
+        <item name="android:widgetLayout">@layout/settings_switch_widget</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+    <style name="Preference.SeekBarPreference.Prismsonal" parent="Preference.SeekBarPreference.Material">
+        <item name="android:layout">@layout/settings_slider</item>
+        <item name="iconSpaceReserved">false</item>
+    </style>
+
+    <style name="TextAppearance.Prismsonal.Toolbar" parent="TextAppearance.AppCompat.Title">
+        <item name="android:textSize">23sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/settings_title_color</item>
+    </style>
+    <style name="TextAppearance.Prismsonal.Home" parent="TextAppearance.Prismsonal.Toolbar">
+        <item name="android:textSize">29sp</item>
+        <item name="android:letterSpacing">-0.025</item>
+    </style>
+    <style name="TextAppearance.Prismsonal.Title" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/settings_title_color</item>
+    </style>
+    <style name="TextAppearance.Prismsonal.Summary" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/settings_summary_color</item>
+    </style>
+    <style name="TextAppearance.Prismsonal.Section" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/settings_primary</item>
     </style>
 </resources>

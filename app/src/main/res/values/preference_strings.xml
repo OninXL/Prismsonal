@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_value">%1$d%2$s</string>
+    <string name="settings_functions">功能</string>
+    <string name="settings_tools">工具</string>
+    <string name="settings_navigate_up">返回上一页</string>
     <string name="settings_status_title">模块状态</string>
     <string name="system_ui_category_title">系统界面美化</string>
-    <string name="system_ui_category_summary">管理状态栏图标、信号、时钟和信息显示</string>
+    <string name="system_ui_category_summary">图标、信号与时钟</string>
     <string name="performance_category_title">电池与性能调校</string>
-    <string name="performance_category_summary">为避免安全风险，未验证设备前不会修改温控、充电或性能策略</string>
+    <string name="performance_category_summary">充电、温控、省电和性能模式</string>
     <string name="debug_log_category_title">调试日志</string>
-    <string name="debug_log_category_summary">查看模块运行记录并导出到 Documents/Prismsonal</string>
+    <string name="debug_log_category_summary">查看或导出模块运行记录</string>
     <string name="reset_all_features_title">重置全部配置</string>
     <string name="reset_all_features_summary">将所有功能开关恢复为关闭状态</string>
     <string name="reset_all_features_message">所有 SystemUI 与电池性能功能开关将恢复为关闭。日志文件不会删除。</string>
     <string name="reset">重置</string>
 
-    <string name="systemui_statusbar_title">状态栏</string>
-    <string name="systemui_statusbar_summary">图标、移动网络、网速和设备信息均可独立验证</string>
-
-    <string name="feature_restart_summary">配置同步完成后重启一次 SystemUI 或设备即可；“功能运行状态”会显示是否真实命中。</string>
+    <string name="feature_restart_summary">同步后重启 SystemUI 生效</string>
     <string name="statusbar_clock_category_title">时钟</string>
     <string name="statusbar_icon_category_title">图标隐藏</string>
     <string name="statusbar_hide_clock_title">隐藏状态栏时钟</string>
@@ -31,13 +32,13 @@
     <string name="statusbar_hide_airplane_title">隐藏飞行模式图标</string>
 
     <string name="statusbar_icons_title">图标管理</string>
-    <string name="statusbar_icons_summary">隐藏指定状态栏图标；实际命中会写入运行状态</string>
+    <string name="statusbar_icons_summary">显示与排列</string>
     <string name="statusbar_mobile_title">移动网络</string>
-    <string name="statusbar_mobile_summary">控制移动信号显示逻辑和双排信号图标</string>
+    <string name="statusbar_mobile_summary">显示规则与双排信号</string>
     <string name="statusbar_network_speed_title">网速指示器</string>
-    <string name="statusbar_network_speed_summary">自定义系统网速图标的内容与样式</string>
+    <string name="statusbar_network_speed_summary">显示内容与样式</string>
     <string name="statusbar_battery_info_title">显示电池信息</string>
-    <string name="statusbar_battery_info_summary">显示真实温度、电流和功率，参考 customiuizer 的信息组合</string>
+    <string name="statusbar_battery_info_summary">温度、电流和功率</string>
 
     <string name="statusbar_icons_network_category">网络</string>
     <string name="statusbar_icons_privacy_category">蓝牙和隐私</string>
@@ -45,9 +46,9 @@
     <string name="statusbar_icons_call_category">通话与互联</string>
     <string name="statusbar_icons_notification_category">通知图标</string>
     <string name="statusbar_bluetooth_battery_only_title">隐藏蓝牙图标并显示蓝牙电量</string>
-    <string name="statusbar_bluetooth_battery_only_summary">隐藏系统蓝牙标识；仅在设备已连接且系统提供电量时显示蓝牙电量，断开后由系统自动隐藏。</string>
+    <string name="statusbar_bluetooth_battery_only_summary">设备已连接且提供电量时显示</string>
     <string name="statusbar_swap_wifi_mobile_title">交换 Wi-Fi 与移动网络位置</string>
-    <string name="statusbar_swap_wifi_mobile_default_mode_only">仅在“移动信号显示逻辑”为“默认”时可用</string>
+    <string name="statusbar_swap_wifi_mobile_default_mode_only">移动信号设为“默认”时可用</string>
     <string name="statusbar_hide_wifi_standard_title">隐藏 Wi-Fi 标准标识</string>
     <string name="statusbar_hide_bluetooth_battery_title">隐藏蓝牙电量图标</string>
     <string name="statusbar_hide_microphone_title">隐藏麦克风使用提示</string>
@@ -70,10 +71,10 @@
     <string name="statusbar_mobile_signal_category">移动信号</string>
     <string name="statusbar_mobile_signal_mode_title">移动信号显示逻辑</string>
     <string name="statusbar_mobile_dual_row_title">双排移动网络图标</string>
-    <string name="statusbar_mobile_dual_row_summary">双卡时在一个移动网络图标位置内上下显示两张 SIM 卡信号；上方为 SIM 1，下方为 SIM 2。“非 Wi-Fi 时显示”时，连接 Wi-Fi 会隐藏整个双排图标。配置同步后重启一次 SystemUI 或设备。</string>
+    <string name="statusbar_mobile_dual_row_summary">双卡时上下显示 SIM 1 和 SIM 2</string>
 
     <string name="statusbar_network_speed_enable_title">显示网速</string>
-    <string name="statusbar_network_speed_enable_summary">请先在手机系统设置中开启实时网速；更改开关后重启系统界面或手机</string>
+    <string name="statusbar_network_speed_enable_summary">需先在系统设置中开启实时网速</string>
     <string name="statusbar_network_speed_content_category">内容</string>
     <string name="statusbar_network_speed_mode_title">显示样式</string>
     <string name="statusbar_hide_unit_title">隐藏单位</string>
@@ -83,7 +84,7 @@
     <string name="statusbar_network_speed_style_category">文本与布局</string>
 
     <string name="statusbar_clock_title">时钟指示器</string>
-    <string name="statusbar_clock_summary">控制状态栏时钟显秒和文本样式</string>
+    <string name="statusbar_clock_summary">秒数与文字样式</string>
     <string name="statusbar_clock_enable_title">自定义状态栏时钟</string>
     <string name="statusbar_clock_format_category">显示格式</string>
     <string name="statusbar_clock_seconds_title">显示秒数</string>
@@ -115,23 +116,23 @@
 
 
     <string name="runtime_status_title">功能运行状态</string>
-    <string name="runtime_status_summary">查看配置、Hook 安装和真实命中记录</string>
+    <string name="runtime_status_summary">查看配置和生效情况</string>
     <string name="runtime_status_dialog_title">功能运行状态</string>
     <string name="runtime_status_loading">正在读取配置和运行日志…</string>
 
     <string name="performance_charging_title">充电信息</string>
-    <string name="performance_charging_summary">未验证设备充电服务前不提供可能干扰充电保护的开关</string>
+    <string name="performance_charging_summary">暂未开放充电调校</string>
     <string name="performance_thermal_title">温控信息</string>
-    <string name="performance_thermal_summary">未验证设备温控服务前不提供可能绕过热保护的开关</string>
+    <string name="performance_thermal_summary">暂未开放温控调校</string>
     <string name="performance_power_saver_title">省电模式</string>
     <string name="performance_power_saver_summary">尚未验证 Android 17 厂商实现</string>
     <string name="performance_mode_title">性能模式</string>
     <string name="performance_mode_summary">尚未验证 Android 17 厂商实现</string>
 
     <string name="debug_log_view_title">查看模块运行日志</string>
-    <string name="debug_log_view_summary">显示已保存的进程注入、回调与异常记录</string>
+    <string name="debug_log_view_summary">注入、回调与异常记录</string>
     <string name="debug_log_export_title">导出日志文件</string>
-    <string name="debug_log_export_summary">后台导出到 Documents/Prismsonal，文件名含时间戳</string>
+    <string name="debug_log_export_summary">保存到 Documents/Prismsonal</string>
     <string name="debug_log_clear_title">清除已保存日志</string>
     <string name="debug_log_clear_summary">不会影响 LSPosed Manager 内的日志</string>
     <string name="debug_log_exporting">正在后台导出日志…</string>

@@ -15,9 +15,8 @@ import androidx.preference.ListPreference;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.preference.SeekBarPreference;
 
+import com.oninxl.prismsonal.R;
 import com.oninxl.prismsonal.util.PreferenceStore;
-
-import java.util.Locale;
 
 /** 每个独立子功能页只声明自己的 XML 资源，避免重复样板代码。 */
 public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
@@ -117,14 +116,7 @@ public abstract class XmlPreferenceFragment extends BasePreferenceFragment {
     }
 
     private void updateSeekBarSummary(SeekBarPreference preference, int value) {
-        String unit = unitFor(preference.getKey());
-        String format = unit.isEmpty() ? "%d" : "%d%s";
-        String current = String.format(Locale.ROOT, format, value, unit);
-        String range = String.format(Locale.ROOT, format, preference.getMin(), unit)
-                + "–" + String.format(Locale.ROOT, format, preference.getMax(), unit);
-        String defaultValue = String.format(Locale.ROOT, format,
-                defaultValueFor(preference.getKey(), preference.getValue()), unit);
-        preference.setSummary("当前 " + current + "  ·  范围 " + range + "  ·  默认 " + defaultValue);
+        preference.setSummary(getString(R.string.settings_value, value, unitFor(preference.getKey())));
     }
 
     private void showSeekBarEditor(SeekBarPreference preference) {
